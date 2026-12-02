@@ -85,7 +85,7 @@ const HEADER_NO_WRAP = {
 /** Numeric cells are one token: an amount or a fee never breaks digit by digit in a narrow column. */
 const Table = styled.div({
   minInlineSize: 0,
-  '& [data-numeric]': { whiteSpace: 'nowrap' },
+  '& [data-numeric]': { whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums', textAlign: 'right' },
   '& [data-ui="data-table-scroller"]': { scrollbarWidth: 'thin' },
 });
 

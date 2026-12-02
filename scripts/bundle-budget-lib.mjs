@@ -99,3 +99,37 @@ export function evaluateBudget(chunks, budget) {
 export function budgetFromMeasurement(result) {
   return { initialRouteGzipBytes: result.initialGzipBytes, chartChunkGzipBytes: result.chart?.gzipBytes ?? 0 };
 }
+
+const FONT_TOTAL_BYTES = 80_000;
+const FONT_FILE_BYTES = 30_000;
+const CSS_GZIP_BYTES = 6_000;
+
+/** App-local delivery caps; emitted asset URLs are counted once, independently of chunk imports. */
+export function evaluateTypographyAssets(assets, html) {
+  const unique = [...new Map(assets.map(asset => [asset.fileName, asset])).values()];
+  const fonts = unique.filter(asset => asset.fileName.endsWith('.woff2'));
+  const css = unique.filter(asset => asset.fileName.endsWith('.css'));
+  const fontBytes = fonts.reduce((sum, asset) => sum + asset.bytes, 0);
+  const cssGzipBytes = css.reduce((sum, asset) => sum + asset.gzipBytes, 0);
+  const failures = [];
+  if (!fonts.length) failures.push('No WOFF2 assets emitted.');
+  if (!css.length) failures.push('No CSS assets emitted.');
+  if (fontBytes > FONT_TOTAL_BYTES) failures.push(`Font total ${fontBytes} B exceeds ${FONT_TOTAL_BYTES} B.`);
+  for (const font of fonts) {
+    if (font.bytes > FONT_FILE_BYTES) failures.push(`Font ${font.fileName} is ${font.bytes} B, above the per-file cap ${FONT_FILE_BYTES} B.`);
+  }
+  if (cssGzipBytes > CSS_GZIP_BYTES) failures.push(`CSS ${cssGzipBytes} B gzip exceeds ${CSS_GZIP_BYTES} B.`);
+  const links = [...html.matchAll(/<link\b[^>]*>/gi)].map(match => match[0]);
+  const preloads = links.filter(link => /\brel=["']preload["']/i.test(link) && /\bas=["']font["']/i.test(link));
+  if (preloads.length !== 1) failures.push(`Expected one font preload, found ${preloads.length}.`);
+  for (const link of preloads) {
+    const href = /\bhref=["']([^"']+)["']/i.exec(link)?.[1];
+    const font = fonts.find(asset => `/${asset.fileName}` === href);
+    if (!font) failures.push(`Font preload ${href} does not reference an emitted WOFF2 asset.`);
+    const cors = /\bcrossorigin(?:\s*=\s*["']([^"']*)["'])?(?=\s|\/?>)/i.exec(link);
+    if (!/\btype=["']font\/woff2["']/i.test(link) || !cors || !['', 'anonymous'].includes(cors[1] ?? '')) {
+      failures.push('Font preload attributes must match font/woff2 and anonymous CORS.');
+    }
+  }
+  return { fonts, fontBytes, cssGzipBytes, failures };
+}

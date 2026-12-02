@@ -38,7 +38,10 @@ for (const width of [390, 1440]) {
         const radioBaseline = marker.getBoundingClientRect().top;
         marker.remove();
         const canvas = document.createElement('canvas').getContext('2d')!;
-        canvas.font = getComputedStyle(element).font;
+        // font-size-adjust makes the computed font shorthand empty. Preserve
+        // the rendered face/size rather than measuring canvas's default 10px font.
+        const style = getComputedStyle(element);
+        canvas.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
         const metrics = canvas.measureText('10000');
         const rect = element.getBoundingClientRect();
         const inputBaseline = rect.top + rect.height / 2 + (metrics.fontBoundingBoxAscent - metrics.fontBoundingBoxDescent) / 2;

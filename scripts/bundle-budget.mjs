@@ -9,7 +9,7 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { gzipSync } from 'node:zlib';
 import { build } from 'vite';
-import { budgetFromMeasurement, evaluateBudget, initialRouteLimit, withoutChunkHashes } from './bundle-budget-lib.mjs';
+import { budgetFromMeasurement, evaluateBudget, evaluateTypographyAssets, initialRouteLimit, withoutChunkHashes } from './bundle-budget-lib.mjs';
 
 const BUDGET_FILE = new URL('../bundle-budget.json', import.meta.url);
 const GZIP_LEVEL = 9;
@@ -23,7 +23,14 @@ const bytes = new Intl.NumberFormat('en-US');
 const kb = (value) => `${bytes.format(value)} B (${(value / 1000).toFixed(2)} kB)`;
 
 const result = await build({ logLevel: 'warn' });
-const emitted = (Array.isArray(result) ? result[0] : result).output.filter((item) => item.type === 'chunk');
+const output = (Array.isArray(result) ? result[0] : result).output;
+const emitted = output.filter((item) => item.type === 'chunk');
+const assets = output.filter(item => item.type === 'asset');
+const typography = evaluateTypographyAssets(assets.map(asset => ({
+  fileName: asset.fileName,
+  bytes: Buffer.byteLength(asset.source),
+  gzipBytes: gzipSync(asset.source, { level: GZIP_LEVEL }).length,
+})), String(assets.find(asset => asset.fileName === 'index.html')?.source ?? ''));
 const fileNames = emitted.map((chunk) => chunk.fileName);
 const chunks = emitted.map((chunk) => ({
   fileName: chunk.fileName,
@@ -37,6 +44,10 @@ const chunks = emitted.map((chunk) => ({
 
 const budget = record ? null : JSON.parse(await readFile(BUDGET_FILE, 'utf8'));
 const measured = evaluateBudget(chunks, budget ?? { initialRouteGzipBytes: Infinity, chartChunkGzipBytes: Infinity });
+measured.failures.push(...typography.failures);
+console.log(`Fonts: ${kb(typography.fontBytes)} / 80,000 B total; 30,000 B per file; one preload.`);
+for (const font of typography.fonts) console.log(`  ${font.fileName}  ${kb(font.bytes)}`);
+console.log(`CSS: ${kb(typography.cssGzipBytes)} gzip / 6,000 B.`);
 
 console.log(`Initial route (entry + static imports, gzip -${GZIP_LEVEL}):`);
 for (const chunk of measured.initial) console.log(`  ${chunk.fileName}  ${kb(chunk.gzipBytes)}`);
