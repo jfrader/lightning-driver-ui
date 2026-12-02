@@ -11,11 +11,11 @@ const url = pathToFileURL(path.join(__dirname,'index.html')).href;
 (async () => {
   const browser = await chromium.launch({ headless:true });
   try {
-    const context = await browser.newContext({ viewport:{width:1536,height:1100},locale:'en-US',timezoneId:'UTC' });
+    const context = await browser.newContext({ viewport:{width:1536,height:1100},locale:'en-US',timezoneId:'UTC',offline:true });
     const page = await context.newPage();
     const errors = [], failedRequests = [], requests = new Set();
     page.on('pageerror', error => errors.push(error.message));
-    page.on('request', request => requests.add(request.url()));
+    context.on('request', request => requests.add(request.url()));
     page.on('requestfailed', request => failedRequests.push(request.url()));
     await page.goto(url);
     await page.waitForFunction(() => window.specimenReady);
@@ -63,19 +63,30 @@ const url = pathToFileURL(path.join(__dirname,'index.html')).href;
     await page.screenshot({path:path.join(output,'keyboard-focus.png')});
     await page.keyboard.press('Enter');
     if (!page.url().endsWith('#ibm-plex-sans')) errors.push('Keyboard jump link did not reach its candidate.');
-    const blocked = await browser.newContext();
-    await blocked.route('https://cdn.jsdelivr.net/**',route => route.abort());
-    const failurePage = await blocked.newPage();
-    await failurePage.goto(url);
-    await failurePage.waitForFunction(() => window.specimenReady);
-    const failureLabels = await failurePage.locator('.font-status').allTextContents();
-    await blocked.close();
+    // A fresh directory intentionally omits fonts: fail real local-file loads without CDN routing.
+    const missingFontsDirectory = fs.mkdtempSync(path.join(output,'missing-fonts-'));
+    const missingFontsPage = path.join(missingFontsDirectory,'index.html');
+    fs.copyFileSync(path.join(__dirname,'index.html'),missingFontsPage);
+    const blocked = await browser.newContext({offline:true});
+    blocked.on('request', request => requests.add(request.url()));
+    let failureLabels;
+    try {
+      const failurePage = await blocked.newPage();
+      await failurePage.goto(pathToFileURL(missingFontsPage).href);
+      await failurePage.waitForFunction(() => window.specimenReady);
+      failureLabels = await failurePage.locator('.font-status').allTextContents();
+    } finally {
+      await blocked.close();
+      fs.unlinkSync(missingFontsPage);
+      fs.rmdirSync(missingFontsDirectory);
+    }
     const failures = results.filter(result => !result.status.includes(': loaded') || result.faces.length !== 9 || result.overflow.length || result.scrollWidth > result.width+1 || result.bodyHeight > result.height+1);
-    if (failureLabels.some(label => !label.includes('FAILED (fallback shown)'))) errors.push('Font failure mislabeled.');
+    if (failureLabels.length !== 4 || failureLabels.some(label => !label.includes('FAILED (fallback shown)'))) errors.push('Font failure mislabeled.');
     if (keyboard.some(item => item.outline !== 'solid')) errors.push('Missing keyboard focus outline.');
-    if ([...requests].some(request => !request.startsWith('file:') && !request.startsWith('https://cdn.jsdelivr.net/npm/@fontsource/'))) errors.push('Unexpected network request.');
-    fs.writeFileSync(path.join(output,'report.json'),JSON.stringify({browser:browser.version(),results,errors,failedRequests,requests:[...requests],keyboard,failureLabels},null,2));
-    console.log(JSON.stringify({cells:results.length,failures,errors,failedRequests,failureLabels},null,2));
+    const networkRequests = [...requests].filter(request => new URL(request).protocol !== 'file:');
+    if (networkRequests.length) errors.push('Unexpected network request.');
+    fs.writeFileSync(path.join(output,'report.json'),JSON.stringify({browser:browser.version(),offline:true,results,errors,failedRequests,networkRequests,requests:[...requests],keyboard,failureLabels},null,2));
+    console.log(JSON.stringify({cells:results.length,failures,errors,failedRequests,networkRequests,failureLabels},null,2));
     if (failures.length || errors.length || failedRequests.length) process.exitCode = 1;
   } finally {
     await browser.close();
