@@ -1,7 +1,29 @@
 import { describe, expect, it } from 'vitest';
-import { rankCommands } from './command-ranking';
+import { createCommandFilter, rankCommands } from './command-ranking';
 
 describe('command ranking', () => {
+  it('indexes both label and keyword filter calls, including normalized and duplicate strings', () => {
+    const filter = createCommandFilter([
+      { value: 'pay', label: 'Open form', keywords: 'send lightning' },
+      { value: 'receive', label: 'Open form', keywords: 'receive request' },
+    ]);
+    expect(filter(' OPEN   FORM ', 'lightning form')).toBe(true);
+    expect(filter('Open form', 'receive form')).toBe(true);
+    expect(filter('SEND\tLIGHTNING', 'form lightning')).toBe(true);
+    expect(filter('receive request', 'form receive')).toBe(true);
+    expect(filter('send lightning', 'receive form')).toBe(false);
+    expect(filter('unregistered', 'form')).toBe(false);
+  });
+
+  it.each(['Pay invoice…', 'Pay invoice… Read-only'])('ranks the exact form name without its display suffix: %s', (label) => {
+    const commands = [
+      { value: 'prefix', label: 'Pay invoice request' },
+      { value: 'form', label },
+    ];
+    expect(rankCommands(commands, 'pay invoice').map((item) => item.value)).toEqual(['form', 'prefix']);
+    expect(commands[1].label).toBe(label);
+  });
+
   it('ranks an exact label ahead of a word prefix, regardless of registry order', () => {
     const commands = [{ value: 'prefix', label: 'Payments' }, { value: 'exact', label: 'Pay' }];
     expect(rankCommands(commands, 'pay').map((item) => item.value)).toEqual(['exact', 'prefix']);

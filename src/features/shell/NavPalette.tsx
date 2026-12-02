@@ -10,22 +10,19 @@ import { ACTION_SURFACES, FORM_DESTINATIONS, GLOBAL_DESTINATIONS, NODE_DESTINATI
 import { useShellNode } from './use-shell-node';
 import { TOUCH_TARGET } from '../../config';
 import { useDesktopShell } from './use-shell-layout';
-import { matchesCommand, rankCommands } from './command-ranking';
-
-// In-memory only: no search text or command history is written to browser storage.
-const recency = new Map<string, number>();
-let selectionSequence = 0;
+import { createCommandFilter, rankCommands } from './command-ranking';
 
 interface NavPaletteProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  recency: { values: Map<string, number>; sequence: number };
 }
 
 /**
  * Ctrl/⌘-K: a closed list of destinations, form openings and node switches. Every item only
  * navigates; nothing here creates, authorizes or confirms an operation.
  */
-export function NavPalette({ open, onOpenChange }: NavPaletteProps) {
+export function NavPalette({ open, onOpenChange, recency }: NavPaletteProps) {
   const desktop = useDesktopShell();
   const navigate = useNavigate();
   const selected = useRef(false);
@@ -94,7 +91,7 @@ export function NavPalette({ open, onOpenChange }: NavPaletteProps) {
     disabled: switchLocked,
     onSelect: () => void navigate({ ...destination, to: '/fleet', search: {} }),
   });
-  const ranked = rankCommands(items, query, recency);
+  const ranked = rankCommands(items, query, recency.values);
   // Re-register the collection when its order changes; retained floating-list indices otherwise
   // follow the old order. Keep the input mounted so typing and focus remain uninterrupted.
   const resultOrderKey = JSON.stringify(ranked.map((item) => item.value));
@@ -105,12 +102,12 @@ export function NavPalette({ open, onOpenChange }: NavPaletteProps) {
       placeholder="Go to or open a form"
       emptyMessage="No matching destination"
       items={ranked}
-      filter={(label, text) => items.some((item) => item.label === label && matchesCommand(item, text))}
+      filter={createCommandFilter(items)}
       open={open}
       onOpenChange={(next) => { if (!selected.current) onOpenChange(next); }}
       onSelect={(item) => {
         if (item.disabled) return;
-        recency.set(item.value, ++selectionSequence);
+        recency.values.set(item.value, ++recency.sequence);
         selected.current = true;
       }}
       slotProps={{

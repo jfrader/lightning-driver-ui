@@ -83,10 +83,17 @@ describe('palette URL', () => {
     await view.user.type(input, 'invoice');
     await view.user.click(screen.getByRole('option', { name: 'Create invoice…' }));
     await waitFor(() => expect(view.router.state.location.pathname).toBe('/nodes/lnd-lab/invoices/new'));
+    const form = await screen.findByRole('dialog', { name: 'Create invoice' });
+    await view.user.click(within(form).getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     await view.user.keyboard('{Control>}k{/Control}');
     input = await screen.findByRole('combobox', { name: 'Go to' });
-    expect(screen.getAllByRole('option')[0]).toHaveTextContent('Pay invoice…');
+    await waitFor(() => expect(screen.getAllByRole('option')[0]).toHaveTextContent('Pay invoice…'));
     await view.user.type(input, 'invoice');
     await waitFor(() => expect(screen.getAllByRole('option')[0]).toHaveTextContent('Create invoice…'));
+    view.unmount();
+    const fresh = renderApp('/nodes/lnd-lab/payments?palette=1');
+    await fresh.user.type(await screen.findByRole('combobox', { name: 'Go to' }), 'invoice');
+    await waitFor(() => expect(screen.getAllByRole('option')[0]).toHaveTextContent('Pay invoice…'));
   });
 });
