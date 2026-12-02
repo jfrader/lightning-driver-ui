@@ -1,4 +1,15 @@
 {
   "initialRouteGzipBytes": 237481,
-  "chartChunkGzipBytes": 86859
+  "chartChunkGzipBytes": 86859,
+  "fonts": { "totalBytes": 80000, "fileBytes": 30000, "preloadCount": 1, "preloadBytes": 30000 },
+  "cssGzipBytes": 6000,
+  "widgetsGzipBytes": 20000,
+  "motionGzipBytes": 47642,
+  "dependencyOffset": {
+    "initialGzipBytes": 237237,
+    "initialDependencies": [
+      "@emotion/react", "@jfrader/tokens", "@jfrader/ui", "@simplewebauthn/browser",
+      "@tanstack/react-query", "@tanstack/react-router", "react", "react-dom"
+    ]
+  }
 }

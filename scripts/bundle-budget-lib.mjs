@@ -1,9 +1,17 @@
 // Pure budget logic for scripts/bundle-budget.mjs, kept free of the build so it can be unit-tested.
+import { JSDOM } from 'jsdom';
 
 /** Module ids that belong to the chart module and its library; none may load with the initial route. */
 const CHART_MODULE = /[\\/](src[\\/]charts[\\/]|node_modules[\\/]recharts[\\/])/;
 const INITIAL_ROUTE_TOLERANCE = 0.005;
 const INITIAL_ROUTE_TOLERANCE_FLOOR_BYTES = 1_000;
+
+function sumBytes(items, field = 'gzipBytes') {
+  return items.reduce((total, item) => {
+    if (!Number.isSafeInteger(item[field]) || item[field] < 0) throw new Error(`Invalid measurement ${item.fileName}.${field}: ${item[field]}`);
+    return total + item[field];
+  }, 0);
+}
 
 export function initialRouteLimit(recordedBytes) {
   return Math.floor(recordedBytes + Math.max(recordedBytes * INITIAL_ROUTE_TOLERANCE, INITIAL_ROUTE_TOLERANCE_FLOOR_BYTES));
@@ -38,19 +46,24 @@ export function isChartModule(id) {
  * @param {{ fileName: string, isEntry: boolean, imports: string[] }[]} chunks
  */
 export function initialChunks(chunks) {
-  const byName = new Map(chunks.map((chunk) => [chunk.fileName, chunk]));
   const entries = chunks.filter((chunk) => chunk.isEntry);
   if (entries.length !== 1) throw new Error(`Expected one entry chunk, found ${entries.length}`);
+  return staticClosure(chunks, entries);
+}
+
+function staticClosure(chunks, roots) {
+  const byName = new Map(chunks.map((chunk) => [chunk.fileName, chunk]));
   const seen = new Set();
   const visit = (chunk) => {
     if (seen.has(chunk.fileName)) return;
     seen.add(chunk.fileName);
     for (const name of chunk.imports) {
       const imported = byName.get(name);
-      if (imported) visit(imported);
+      if (!imported) throw new Error(`Missing static import ${name} from ${chunk.fileName}`);
+      visit(imported);
     }
   };
-  visit(entries[0]);
+  roots.forEach(visit);
   return chunks.filter((chunk) => seen.has(chunk.fileName));
 }
 
@@ -64,11 +77,13 @@ export function chartChunk(chunks) {
  *
  * @param {{ fileName: string, isEntry: boolean, imports: string[], facadeModuleId: string | null,
  *   moduleIds: string[], gzipBytes: number }[]} chunks
- * @param {{ initialRouteGzipBytes: number, chartChunkGzipBytes: number }} budget
+ * Assets contain emitted fileName/source, raw bytes and level-9 gzipBytes. Runtime dependencies
+ * are the package.json dependency names, not transitive packages or development tools.
  */
-export function evaluateBudget(chunks, budget) {
+export function evaluateBudget(chunks, budget, assets, runtimeDependencies) {
+  validateBudget(budget);
   const initial = initialChunks(chunks);
-  const initialGzipBytes = initial.reduce((sum, chunk) => sum + chunk.gzipBytes, 0);
+  const initialGzipBytes = sumBytes(initial);
   const chart = chartChunk(chunks);
   const failures = [];
 
@@ -92,10 +107,75 @@ export function evaluateBudget(chunks, budget) {
     );
   }
 
-  return { initial, initialGzipBytes, chart, failures };
+  const cap = (name, measured, limit, unit = 'B gzip') => {
+    if (measured > limit) failures.push(`${name} is ${measured} ${unit}, over the budget of ${limit} by ${measured - limit}.`);
+  };
+  const chartClosure = staticClosure(chunks, chunks.filter((c) => c.moduleIds.some(isChartModule))).filter((c) => !initial.includes(c));
+  const chartGzipBytes = sumBytes(chartClosure);
+  // Keep the existing chunk diagnostic, without a duplicate closure failure for the same bytes.
+  if (!chart || chartGzipBytes !== chart.gzipBytes) cap('Chart closure', chartGzipBytes, budget.chartChunkGzipBytes);
+  const widgets = staticClosure(chunks, chunks.filter((c) => c.moduleIds.some((id) => /\/src\/(features\/overview\/|.*[Ss]parkline)/.test(id.replaceAll('\\', '/')))))
+    .filter((c) => !initial.includes(c) && !chartClosure.includes(c));
+  const motion = chunks.filter((c) => c.moduleIds.some((id) => /\/node_modules\/(motion|framer-motion|motion-dom|motion-utils)\//.test(id.replaceAll('\\', '/'))));
+  const widgetsGzipBytes = sumBytes(widgets);
+  const motionGzipBytes = sumBytes(motion);
+  cap('Widgets', widgetsGzipBytes, budget.widgetsGzipBytes);
+  cap('Motion', motionGzipBytes, budget.motionGzipBytes);
+
+  const initialPackages = new Set(initial.flatMap((c) => c.moduleIds).map((id) => id.replaceAll('\\', '/').match(/node_modules\/(@[^/]+\/[^/]+|[^/]+)/)?.[1]));
+  const added = runtimeDependencies.filter((name) => initialPackages.has(name) && !budget.dependencyOffset.initialDependencies.includes(name));
+  if (added.length) cap(`Dependency offset (${added.join(', ')}) initial route`, initialGzipBytes, budget.dependencyOffset.initialGzipBytes);
+  const assetMeasurements = measureAssets(assets, budget, cap);
+  return { initial, initialGzipBytes, chart, chartGzipBytes, widgetsGzipBytes, motionGzipBytes, ...assetMeasurements, failures };
 }
 
-/** The measured values as a budget file body: the measurement itself, no headroom. */
-export function budgetFromMeasurement(result) {
-  return { initialRouteGzipBytes: result.initialGzipBytes, chartChunkGzipBytes: result.chart?.gzipBytes ?? 0 };
+function measureAssets(assets, budget, cap) {
+  const uniqueAssets = [...new Map(assets.map((asset) => [asset.fileName, asset])).values()];
+  const html = uniqueAssets.filter((a) => a.fileName.endsWith('.html'));
+  const css = uniqueAssets.filter((a) => a.fileName.endsWith('.css'));
+  if (!html.length) throw new Error('Missing emitted HTML');
+  if (!css.length) throw new Error('Missing emitted CSS');
+  const fonts = uniqueAssets.filter((a) => a.fileName.endsWith('.woff2'));
+  for (const sheet of css) {
+    for (const match of String(sheet.source).matchAll(/url\(\s*["']?([^\s"')]+\.woff2(?:[?#][^\s"')]*)?)["']?\s*\)/gi)) {
+      const url = new URL(match[1], `https://budget.invalid/${sheet.fileName}`);
+      const fileName = decodeURIComponent(url.pathname.slice(1));
+      if (!fonts.some((a) => a.fileName === fileName && url.origin === 'https://budget.invalid')) throw new Error(`Missing font asset ${fileName}`);
+    }
+  }
+  const fontBytes = sumBytes(fonts, 'bytes');
+  const cssGzipBytes = sumBytes(css);
+  cap('Font total', fontBytes, budget.fonts.totalBytes, 'B');
+  for (const font of fonts) cap(`Font file ${font.fileName}`, font.bytes, budget.fonts.fileBytes, 'B');
+  cap('CSS', cssGzipBytes, budget.cssGzipBytes);
+  let preloadCount = 0;
+  for (const page of html) {
+    const document = JSDOM.fragment(String(page.source));
+    for (const link of document.querySelectorAll('link[rel~="preload"][as="font"]')) {
+      preloadCount++;
+      const url = new URL(link.getAttribute('href'), `https://budget.invalid/${page.fileName}`);
+      const fileName = decodeURIComponent(url.pathname.slice(1));
+      const font = fonts.find((a) => a.fileName === fileName && url.origin === 'https://budget.invalid');
+      if (!font) throw new Error(`Missing font preload asset: ${link.getAttribute('href')}`);
+      cap(`Font preload ${fileName}`, font.bytes, budget.fonts.preloadBytes, 'B');
+    }
+  }
+  cap('Font preload count', preloadCount, budget.fonts.preloadCount, 'links');
+  return { fontBytes, cssGzipBytes, preloadCount };
+}
+
+export function validateBudget(budget) {
+  const numeric = {
+    initialRouteGzipBytes: budget?.initialRouteGzipBytes, chartChunkGzipBytes: budget?.chartChunkGzipBytes,
+    cssGzipBytes: budget?.cssGzipBytes, widgetsGzipBytes: budget?.widgetsGzipBytes, motionGzipBytes: budget?.motionGzipBytes,
+    'fonts.totalBytes': budget?.fonts?.totalBytes, 'fonts.fileBytes': budget?.fonts?.fileBytes,
+    'fonts.preloadCount': budget?.fonts?.preloadCount, 'fonts.preloadBytes': budget?.fonts?.preloadBytes,
+    'dependencyOffset.initialGzipBytes': budget?.dependencyOffset?.initialGzipBytes,
+  };
+  for (const [name, value] of Object.entries(numeric)) {
+    if (!Number.isSafeInteger(value) || value < 0) throw new Error(`Invalid budget ${name}: ${value}`);
+  }
+  if (!Array.isArray(budget.dependencyOffset.initialDependencies) || budget.dependencyOffset.initialDependencies.some((name) => typeof name !== 'string' || !name.length)) {
+    throw new Error('Invalid budget dependencyOffset.initialDependencies');
+  }
 }

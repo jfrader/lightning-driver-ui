@@ -97,7 +97,7 @@ run `npm run api:generate`.
 | `npm run typecheck` | TypeScript project build, no emit |
 | `npm run test` | Vitest behavior tests (jsdom, MSW with contract fixtures, 2 workers) |
 | `npm run build` | Typecheck and production build |
-| `npm run budget` | Builds and fails if the first-load JS or the lazy chart chunk exceeds `bundle-budget.json` |
+| `npm run budget` | Builds and enforces the JS, chart/widget closure, motion, CSS, font and preload caps in `bundle-budget.json` |
 | `npm run test:browser` | Playwright tests in headless Chromium at 390 px and 1280 px against a fresh production build, including 44 px targets, forced colors, 200% zoom, reduced motion and the phone tab-bar clearance |
 | `npm run verify` | `api:check`, `lint`, `typecheck`, `test`, `build`, `budget` and `test:browser`, in that order |
 | `npm run test:e2e`, `test:e2e:passkey`, `test:e2e:restart` | Opt-in real-node suite against disposable Polar/Docker regtest containers: both journeys, the passkey scenario alone, or the daemon restart drill. Needs Docker, Chromium and `LIGHTNING_DRIVER_BACKEND` pointing at a checkout with a built release API; not part of `verify` |
@@ -111,6 +111,31 @@ The default Vitest and Playwright tests serve the frozen contract fixtures at th
 (MSW in Vitest, `page.route` in Playwright). The opt-in e2e suite is what exercises the real backend,
 real passkeys and real nodes; the README screenshots use the same fixtures as the default tests.
 `tests/e2e/README.md` covers the stack, the scenarios and the CI dispatch.
+
+### Performance budget
+
+`bundle-budget.json` retains the initial JS baseline and its 0.5% tolerance (1 kB floor).
+All other limits are hard allowances: fonts use raw WOFF2 bytes; CSS and JS use gzip level 9.
+The gate requires emitted HTML/CSS and every static chunk import. Font preloads must resolve
+to emitted WOFF2 assets. Zero fonts/preloads is valid before fonts are introduced.
+
+Widget roots are modules under `src/features/overview/` and modules named with `Sparkline` or
+`sparkline` under `src/`; keep new widgets within that boundary. Their static closure excludes
+initial chunks and the separately budgeted chart closure, counting shared chunks once.
+Chart library modules must remain outside the initial closure. Motion counts every chunk
+containing `motion`, `framer-motion`, `motion-dom` or `motion-utils` modules, including secondary
+chunks; unrelated dependencies such as React are not motion bytes. Mixed chunks are charged
+in full, not estimated from uncompressed module lengths.
+
+`dependencyOffset` records measured initial gzip bytes and the top-level runtime dependencies
+already shipped there. A new top-level dependency in that closure must leave total initial gzip
+at or below that baseline, without the initial-route tolerance. The gate cannot attribute net
+savings to individual packages: reviewers must verify each addition's incremental production
+gzip cost and an equal removal in the same budgeted area, including lazy areas. Lazy-loading
+is not an offset. Font assets use their allowance. Native motion, font coverage/display/fallback
+metrics, matching CSS/preload URLs and attributes, and browser loading/geometry remain review
+and browser-test policy. Budget or dependency-baseline increases require a separately justified
+decision; automatic `--record` is disabled.
 
 ## Amount entry
 
