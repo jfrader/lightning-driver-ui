@@ -168,6 +168,9 @@ function measureAssets(assets, budget, cap, failures) {
     const document = JSDOM.fragment(String(page.source));
     for (const link of document.querySelectorAll('link[rel~="preload"][as="font"]')) {
       preloadCount++;
+      if (link.getAttribute('type') !== 'font/woff2' || !link.hasAttribute('crossorigin') || !['', 'anonymous'].includes(link.getAttribute('crossorigin'))) {
+        failures.push('Font preload attributes must match font/woff2 and anonymous CORS.');
+      }
       const { font, url } = fontFromHref(link.getAttribute('href'), page.fileName);
       if (!declaredFontUrls.has(url)) failures.push(`Font preload ${font.fileName} has no matching @font-face URL: ${url}.`);
       cap(`Font preload ${font.fileName}`, font.bytes, budget.fonts.preloadBytes, 'B');
@@ -176,7 +179,6 @@ function measureAssets(assets, budget, cap, failures) {
   cap('Font preload count', preloadCount, budget.fonts.preloadCount, 'links');
   return { fontBytes, cssGzipBytes, preloadCount };
 }
-
 function fontFaceSources(source) {
   const sources = [];
   parse(String(source), { from: undefined }).walkAtRules(/^font-face$/i, (rule) => {
