@@ -122,6 +122,8 @@ to emitted WOFF2 assets. Zero fonts/preloads is valid before fonts are introduce
 Widget roots are modules under `src/features/overview/` and modules named with `Sparkline` or
 `sparkline` under `src/`; keep new widgets within that boundary. Their static closure excludes
 initial chunks and the separately budgeted chart closure, counting shared chunks once.
+The existing chart roots are `src/charts/ShareBarChart` and Recharts modules, not every file
+in `src/charts/`: a standalone SVG sparkline belongs to the widget allowance.
 Chart library modules must remain outside the initial closure. Motion counts every chunk
 containing `motion`, `framer-motion`, `motion-dom` or `motion-utils` modules, including secondary
 chunks; unrelated dependencies such as React are not motion bytes. Mixed chunks are charged

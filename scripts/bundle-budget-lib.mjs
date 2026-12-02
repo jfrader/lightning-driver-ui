@@ -2,7 +2,7 @@
 import { JSDOM } from 'jsdom';
 
 /** Module ids that belong to the chart module and its library; none may load with the initial route. */
-const CHART_MODULE = /[\\/](src[\\/]charts[\\/]|node_modules[\\/]recharts[\\/])/;
+const CHART_MODULE = /[\\/](src[\\/]charts[\\/]ShareBarChart\.[cm]?[jt]sx?$|node_modules[\\/]recharts[\\/])/;
 const INITIAL_ROUTE_TOLERANCE = 0.005;
 const INITIAL_ROUTE_TOLERANCE_FLOOR_BYTES = 1_000;
 

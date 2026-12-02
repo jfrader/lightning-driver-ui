@@ -147,6 +147,17 @@ describe('budget gate', () => {
     chunks.at(-1).gzipBytes++;
     expect(evaluateBudget(chunks).failures.join()).toContain('Chart closure is 80001 B');
   });
+
+  it('charges a standalone SVG sparkline to widgets, not the existing chart allowance', () => {
+    const chunks = build();
+    chunks.unshift(chunk('Sparkline', {
+      facadeModuleId: '/repo/src/charts/Sparkline.tsx',
+      moduleIds: ['/repo/src/charts/Sparkline.tsx'],
+      gzipBytes: 20_001,
+    }));
+    expect(evaluateBudget(chunks).chart.fileName).toBe('ShareBarChart');
+    expect(evaluateBudget(chunks).failures.join()).toContain('Widgets is 20001 B');
+  });
 });
 
 describe('asset and aggregate allowances', () => {
