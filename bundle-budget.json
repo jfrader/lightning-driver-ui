@@ -9,7 +9,7 @@
     "initialGzipBytes": 237237,
     "initialDependencies": [
       "@emotion/react", "@jfrader/tokens", "@jfrader/ui", "@simplewebauthn/browser",
-      "@tanstack/react-query", "@tanstack/react-router", "react", "react-dom"
+      "@tanstack/react-query", "@tanstack/react-router", "react", "react-dom", "react-is"
     ]
   }
 }

@@ -1,16 +1,23 @@
 // Pure budget logic for scripts/bundle-budget.mjs, kept free of the build so it can be unit-tested.
 import { JSDOM } from 'jsdom';
+import { parse } from 'postcss';
 
 /** Module ids that belong to the chart module and its library; none may load with the initial route. */
 const CHART_MODULE = /[\\/](src[\\/]charts[\\/]ShareBarChart\.[cm]?[jt]sx?$|node_modules[\\/]recharts[\\/])/;
 const INITIAL_ROUTE_TOLERANCE = 0.005;
 const INITIAL_ROUTE_TOLERANCE_FLOOR_BYTES = 1_000;
+const ASSET_ORIGIN = 'https://budget.invalid';
 
 function sumBytes(items, field = 'gzipBytes') {
   return items.reduce((total, item) => {
     if (!Number.isSafeInteger(item[field]) || item[field] < 0) throw new Error(`Invalid measurement ${item.fileName}.${field}: ${item[field]}`);
     return total + item[field];
   }, 0);
+}
+
+function modulePackageName(id) {
+  const packagePath = id.replaceAll('\\', '/').split('/node_modules/').slice(1).at(-1);
+  return packagePath?.match(/^(@[^/]+\/[^/]+|[^/]+)/)?.[1];
 }
 
 export function initialRouteLimit(recordedBytes) {
@@ -122,25 +129,33 @@ export function evaluateBudget(chunks, budget, assets, runtimeDependencies) {
   cap('Widgets', widgetsGzipBytes, budget.widgetsGzipBytes);
   cap('Motion', motionGzipBytes, budget.motionGzipBytes);
 
-  const initialPackages = new Set(initial.flatMap((c) => c.moduleIds).map((id) => id.replaceAll('\\', '/').match(/node_modules\/(@[^/]+\/[^/]+|[^/]+)/)?.[1]));
+  const initialPackages = new Set(initial.flatMap((c) => c.moduleIds).map(modulePackageName));
   const added = runtimeDependencies.filter((name) => initialPackages.has(name) && !budget.dependencyOffset.initialDependencies.includes(name));
   if (added.length) cap(`Dependency offset (${added.join(', ')}) initial route`, initialGzipBytes, budget.dependencyOffset.initialGzipBytes);
-  const assetMeasurements = measureAssets(assets, budget, cap);
+  const assetMeasurements = measureAssets(assets, budget, cap, failures);
   return { initial, initialGzipBytes, chart, chartGzipBytes, widgetsGzipBytes, motionGzipBytes, ...assetMeasurements, failures };
 }
 
-function measureAssets(assets, budget, cap) {
+function measureAssets(assets, budget, cap, failures) {
   const uniqueAssets = [...new Map(assets.map((asset) => [asset.fileName, asset])).values()];
   const html = uniqueAssets.filter((a) => a.fileName.endsWith('.html'));
   const css = uniqueAssets.filter((a) => a.fileName.endsWith('.css'));
   if (!html.length) throw new Error('Missing emitted HTML');
   if (!css.length) throw new Error('Missing emitted CSS');
   const fonts = uniqueAssets.filter((a) => a.fileName.endsWith('.woff2'));
+  const fontFromHref = (href, base) => {
+    const url = new URL(href, new URL(base, ASSET_ORIGIN));
+    const fileName = decodeURIComponent(url.pathname.slice(1));
+    const font = fonts.find((asset) => asset.fileName === fileName && url.origin === ASSET_ORIGIN);
+    if (!font) throw new Error(`Missing font asset ${fileName}`);
+    return { font, url: url.href };
+  };
+  const declaredFontUrls = new Set();
   for (const sheet of css) {
-    for (const match of String(sheet.source).matchAll(/url\(\s*["']?([^\s"')]+\.woff2(?:[?#][^\s"')]*)?)["']?\s*\)/gi)) {
-      const url = new URL(match[1], `https://budget.invalid/${sheet.fileName}`);
-      const fileName = decodeURIComponent(url.pathname.slice(1));
-      if (!fonts.some((a) => a.fileName === fileName && url.origin === 'https://budget.invalid')) throw new Error(`Missing font asset ${fileName}`);
+    for (const source of fontFaceSources(sheet.source)) {
+      for (const match of source.matchAll(/url\(\s*["']?([^\s"')]+\.woff2(?:[?#][^\s"')]*)?)["']?\s*\)/gi)) {
+        declaredFontUrls.add(fontFromHref(match[1], sheet.fileName).url);
+      }
     }
   }
   const fontBytes = sumBytes(fonts, 'bytes');
@@ -153,15 +168,21 @@ function measureAssets(assets, budget, cap) {
     const document = JSDOM.fragment(String(page.source));
     for (const link of document.querySelectorAll('link[rel~="preload"][as="font"]')) {
       preloadCount++;
-      const url = new URL(link.getAttribute('href'), `https://budget.invalid/${page.fileName}`);
-      const fileName = decodeURIComponent(url.pathname.slice(1));
-      const font = fonts.find((a) => a.fileName === fileName && url.origin === 'https://budget.invalid');
-      if (!font) throw new Error(`Missing font preload asset: ${link.getAttribute('href')}`);
-      cap(`Font preload ${fileName}`, font.bytes, budget.fonts.preloadBytes, 'B');
+      const { font, url } = fontFromHref(link.getAttribute('href'), page.fileName);
+      if (!declaredFontUrls.has(url)) failures.push(`Font preload ${font.fileName} has no matching @font-face URL: ${url}.`);
+      cap(`Font preload ${font.fileName}`, font.bytes, budget.fonts.preloadBytes, 'B');
     }
   }
   cap('Font preload count', preloadCount, budget.fonts.preloadCount, 'links');
   return { fontBytes, cssGzipBytes, preloadCount };
+}
+
+function fontFaceSources(source) {
+  const sources = [];
+  parse(String(source), { from: undefined }).walkAtRules(/^font-face$/i, (rule) => {
+    rule.walkDecls(/^src$/i, (declaration) => sources.push(declaration.value));
+  });
+  return sources;
 }
 
 export function validateBudget(budget) {

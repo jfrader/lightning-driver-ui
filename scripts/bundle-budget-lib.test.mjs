@@ -192,7 +192,7 @@ describe('asset and aggregate allowances', () => {
   it.each([
     ['Font total', { fonts: { ...BUDGET.fonts, totalBytes: 30_000 } }, [{ fileName: 'font.woff2', bytes: 30_000 }]],
     ['Font file font.woff2', {}, [{ fileName: 'font.woff2', bytes: 30_000 }]],
-    ['CSS', {}, [{ fileName: 'extra.css', gzipBytes: 6_000 }]],
+    ['CSS', {}, [{ fileName: 'extra.css', source: '', gzipBytes: 6_000 }]],
   ])('passes the exact %s cap and rejects one byte over', (name, config, extra) => {
     const assets = [...ASSETS, ...extra];
     expect(evaluateBudget(build(), { ...BUDGET, ...config }, assets).failures).toEqual([]);
@@ -215,14 +215,36 @@ describe('asset and aggregate allowances', () => {
   });
 
   it('checks font preloads by emitted URL, count and size', () => {
-    const assets = [...ASSETS.slice(1), { fileName: 'index.html', source: '<link rel="preload" as="font" href="/font.woff2" crossorigin type="font/woff2">' }, { fileName: 'font.woff2', bytes: 30_000 }];
+    const assets = [{ ...ASSETS[1], source: '@font-face{font-family:Test;src:url("../font.woff2")}' }, { fileName: 'index.html', source: '<link rel="preload" as="font" href="/font.woff2" crossorigin type="font/woff2">' }, { fileName: 'font.woff2', bytes: 30_000 }];
     expect(evaluateBudget(build(), BUDGET, assets).failures).toEqual([]);
     assets.at(-1).bytes++;
     expect(evaluateBudget(build(), BUDGET, assets).failures.join()).toContain('Font preload font.woff2 is 30001 B');
     assets[1].source += assets[1].source;
     expect(evaluateBudget(build(), BUDGET, assets).failures.join()).toContain('Font preload count is 2');
     assets.pop();
-    expect(() => evaluateBudget(build(), BUDGET, assets)).toThrow('Missing font preload asset');
+    expect(() => evaluateBudget(build(), BUDGET, assets)).toThrow('Missing font asset');
+  });
+
+  it('rejects a preload for an emitted font absent from font-face declarations', () => {
+    const assets = [
+      { ...ASSETS[0], source: '<link rel="preload" as="font" href="/unused.woff2">' },
+      { ...ASSETS[1], source: '@font-face{font-family:Test;src:url("../used.woff2")} .icon{background:url("../unused.woff2")}' },
+      { fileName: 'used.woff2', bytes: 100 }, { fileName: 'unused.woff2', bytes: 100 },
+    ];
+    expect(evaluateBudget(build(), BUDGET, assets).failures.join()).toContain('Font preload unused.woff2 has no matching @font-face URL');
+    assets[0].source = '<link rel="preload" as="font" href="/used.woff2">';
+    expect(evaluateBudget(build(), BUDGET, assets).failures).toEqual([]);
+  });
+
+  it('resolves nested font-face URLs and requires the same query string on the preload', () => {
+    const assets = [
+      { ...ASSETS[0], source: '<link rel="preload" as="font" href="/font.woff2?v=1">' },
+      { ...ASSETS[1], source: '@media screen{@font-face{font-family:Test;src:url("../font.woff2?v=1")}}' },
+      { fileName: 'font.woff2', bytes: 100 },
+    ];
+    expect(evaluateBudget(build(), BUDGET, assets).failures).toEqual([]);
+    assets[0].source = '<link rel="preload" as="font" href="/font.woff2?v=2">';
+    expect(evaluateBudget(build(), BUDGET, assets).failures.join()).toContain('has no matching @font-face URL');
   });
 
   it('fails loudly for missing expected outputs and invalid config', () => {
@@ -236,11 +258,18 @@ describe('asset and aggregate allowances', () => {
     }
   });
 
-  it('requires a net initial offset for newly shipped top-level dependencies, without tolerance', () => {
+  it.each(['/repo/node_modules/@new/runtime/index.js', '/repo/node_modules/parent/node_modules/@new/runtime/index.js'])('requires an offset for a direct runtime package resolved at %s', (id) => {
     const chunks = build({ entryBytes: 200_001 });
-    chunks[0].moduleIds.push('/repo/node_modules/@new/runtime/index.js');
+    chunks[0].moduleIds.push(id);
     expect(evaluateBudget(chunks, BUDGET, ASSETS, ['@new/runtime']).failures.join()).toContain('Dependency offset');
     chunks[0].gzipBytes--;
     expect(evaluateBudget(chunks, BUDGET, ASSETS, ['@new/runtime']).failures).toEqual([]);
+  });
+
+  it('does not flag an already-baselined nested runtime dependency on unrelated tolerated growth', () => {
+    const chunks = build({ entryBytes: 200_001 });
+    chunks[0].moduleIds.push('/repo/node_modules/hoist-non-react-statics/node_modules/react-is/index.js');
+    const budget = { ...BUDGET, dependencyOffset: { ...BUDGET.dependencyOffset, initialDependencies: ['react-dom', 'react-is'] } };
+    expect(evaluateBudget(chunks, budget, ASSETS, ['react-is']).failures).toEqual([]);
   });
 });

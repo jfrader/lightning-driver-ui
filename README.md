@@ -117,7 +117,8 @@ real passkeys and real nodes; the README screenshots use the same fixtures as th
 `bundle-budget.json` retains the initial JS baseline and its 0.5% tolerance (1 kB floor).
 All other limits are hard allowances: fonts use raw WOFF2 bytes; CSS and JS use gzip level 9.
 The gate requires emitted HTML/CSS and every static chunk import. Font preloads must resolve
-to emitted WOFF2 assets. Zero fonts/preloads is valid before fonts are introduced.
+to emitted WOFF2 assets declared by an emitted CSS `@font-face`, with the same resolved URL.
+Zero fonts/preloads is valid before fonts are introduced.
 
 Widget roots are modules under `src/features/overview/` and modules named with `Sparkline` or
 `sparkline` under `src/`; keep new widgets within that boundary. Their static closure excludes
@@ -135,9 +136,18 @@ at or below that baseline, without the initial-route tolerance. The gate cannot 
 savings to individual packages: reviewers must verify each addition's incremental production
 gzip cost and an equal removal in the same budgeted area, including lazy areas. Lazy-loading
 is not an offset. Font assets use their allowance. Native motion, font coverage/display/fallback
-metrics, matching CSS/preload URLs and attributes, and browser loading/geometry remain review
+metrics, preload CORS/type attributes, and browser loading/geometry remain review
 and browser-test policy. Budget or dependency-baseline increases require a separately justified
 decision; automatic `--record` is disabled.
+
+The measured initial dependency set contains nine direct dependency names. `react-is` is included:
+the build emits its `cjs/react-is.production.min.js` and `index.js` modules from the nested
+`hoist-non-react-statics/node_modules/react-is` package into the initial `index` chunk, despite
+having no source import. The other eight configured names were confirmed in that chunk
+(`@emotion/react`, `@jfrader/tokens`, `@jfrader/ui`, `@simplewebauthn/browser`), `vendor-tanstack`
+(`@tanstack/react-query`, `@tanstack/react-router`), and `vendor-react` (`react`, `react-dom`).
+`nostr-tools`, `qrcode.react`, and `recharts` appear only in lazy chunks. Package matching uses
+the innermost `node_modules` segment so nested runtime packages are not mistaken for their parent.
 
 ## Amount entry
 
