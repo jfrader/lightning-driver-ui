@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  budgetFromMeasurement,
   chartChunk,
-  evaluateBudget,
+  evaluateBudget as evaluateBuild,
   initialChunks,
   initialRouteLimit,
   isChartModule,
@@ -43,7 +42,17 @@ function build({ entryBytes = 200_000, vendorBytes = 50_000, chartBytes = 80_000
   ];
 }
 
-const BUDGET = { initialRouteGzipBytes: 250_000, chartChunkGzipBytes: 80_000 };
+const BUDGET = {
+  initialRouteGzipBytes: 250_000, chartChunkGzipBytes: 80_000,
+  fonts: { totalBytes: 80_000, fileBytes: 30_000, preloadCount: 1, preloadBytes: 30_000 },
+  cssGzipBytes: 6_000, widgetsGzipBytes: 20_000, motionGzipBytes: 47_642,
+  dependencyOffset: { initialGzipBytes: 250_000, initialDependencies: ['react-dom'] },
+};
+const ASSETS = [
+  { fileName: 'index.html', source: '<html></html>', bytes: 13, gzipBytes: 30 },
+  { fileName: 'assets/index.css', source: '', bytes: 0, gzipBytes: 0 },
+];
+const evaluateBudget = (chunks, budget = BUDGET, assets = ASSETS, dependencies = []) => evaluateBuild(chunks, budget, assets, dependencies);
 
 describe('initial route', () => {
   it('is the entry and its static imports, not lazy screens or the chart', () => {
@@ -124,7 +133,143 @@ describe('budget gate', () => {
     expect(result.failures).toEqual(['Chart chunk is 80500 B gzip, over the budget of 80000 B by 500 B.']);
   });
 
-  it('records the measurement itself as the next budget, with no headroom', () => {
-    expect(budgetFromMeasurement(evaluateBudget(build(), BUDGET))).toEqual(BUDGET);
+  it('detects eager chart library imports even when a lazy chart facade still exists', () => {
+    const chunks = build();
+    chunks[1].moduleIds.push('/repo/node_modules/recharts/es6/cartesian/Bar.js');
+    expect(evaluateBudget(chunks).failures.join()).toContain('initial route imports the chart module through vendor');
+  });
+
+  it('counts chart secondary chunks and shared imports once, excluding initial chunks', () => {
+    const chunks = build({ chartBytes: 79_000 });
+    chunks.at(-1).imports = ['library', 'vendor'];
+    chunks.push(chunk('library', { gzipBytes: 1_000, imports: ['vendor'] }));
+    expect(evaluateBudget(chunks).failures).toEqual([]);
+    chunks.at(-1).gzipBytes++;
+    expect(evaluateBudget(chunks).failures.join()).toContain('Chart closure is 80001 B');
+  });
+
+  it('charges a standalone SVG sparkline to widgets, not the existing chart allowance', () => {
+    const chunks = build();
+    chunks.unshift(chunk('Sparkline', {
+      facadeModuleId: '/repo/src/charts/Sparkline.tsx',
+      moduleIds: ['/repo/src/charts/Sparkline.tsx'],
+      gzipBytes: 20_001,
+    }));
+    expect(evaluateBudget(chunks).chart.fileName).toBe('ShareBarChart');
+    expect(evaluateBudget(chunks).failures.join()).toContain('Widgets is 20001 B');
+  });
+});
+
+describe('asset and aggregate allowances', () => {
+  it('sums unique font assets at the full allowance, not a per-face allowance', () => {
+    const fonts = [
+      { fileName: 'a.woff2', bytes: 30_000 },
+      { fileName: 'b.woff2', bytes: 30_000 },
+      { fileName: 'c.woff2', bytes: 20_000 },
+    ];
+    expect(evaluateBudget(build(), BUDGET, [...ASSETS, ...fonts, fonts[0]]).fontBytes).toBe(80_000);
+    expect(evaluateBudget(build(), BUDGET, [...ASSETS, ...fonts]).failures).toEqual([]);
+    fonts[2].bytes++;
+    expect(evaluateBudget(build(), BUDGET, [...ASSETS, ...fonts]).failures.join()).toContain('Font total is 80001 B');
+  });
+
+  it('rejects missing font URLs referenced by emitted CSS', () => {
+    const assets = [ASSETS[0], { ...ASSETS[1], source: '@font-face{src:url("./missing.woff2")}' }];
+    expect(() => evaluateBudget(build(), BUDGET, assets)).toThrow('Missing font asset assets/missing.woff2');
+  });
+
+  it('aggregates CSS files once, including secondary stylesheets', () => {
+    const sheet = { fileName: 'widget.css', source: '', gzipBytes: 3_000 };
+    const assets = [ASSETS[0], { ...ASSETS[1], gzipBytes: 3_000 }, sheet, sheet];
+    expect(evaluateBudget(build(), BUDGET, assets).failures).toEqual([]);
+    sheet.gzipBytes++;
+    expect(evaluateBudget(build(), BUDGET, assets).failures.join()).toContain('CSS is 6001 B');
+  });
+
+  it('rejects invalid measurements rather than letting NaN bypass a cap', () => {
+    expect(() => evaluateBudget(build(), BUDGET, [...ASSETS, { fileName: 'font.woff2' }])).toThrow('Invalid measurement');
+  });
+  it.each([
+    ['Font total', { fonts: { ...BUDGET.fonts, totalBytes: 30_000 } }, [{ fileName: 'font.woff2', bytes: 30_000 }]],
+    ['Font file font.woff2', {}, [{ fileName: 'font.woff2', bytes: 30_000 }]],
+    ['CSS', {}, [{ fileName: 'extra.css', source: '', gzipBytes: 6_000 }]],
+  ])('passes the exact %s cap and rejects one byte over', (name, config, extra) => {
+    const assets = [...ASSETS, ...extra];
+    expect(evaluateBudget(build(), { ...BUDGET, ...config }, assets).failures).toEqual([]);
+    const last = assets.at(-1);
+    if (last.bytes !== undefined) last.bytes++; else last.gzipBytes++;
+    expect(evaluateBudget(build(), { ...BUDGET, ...config }, assets).failures.join()).toContain(`${name} is `);
+  });
+
+  it.each([
+    ['Widgets', '/repo/src/features/overview/RecentPayments.tsx', 20_000],
+    ['Motion', '/repo/node_modules/motion-dom/index.js', 47_642],
+  ])('caps %s across split chunks and counts shared static dependencies once', (name, moduleId, limit) => {
+    const chunks = build();
+    chunks.push(chunk('a', { moduleIds: [moduleId], imports: ['shared', 'vendor'], gzipBytes: 1_000 }));
+    chunks.push(chunk('b', { moduleIds: [moduleId], imports: ['shared'], gzipBytes: 1_000 }));
+    chunks.push(chunk('shared', { gzipBytes: limit - 2_000, ...(name === 'Motion' ? { moduleIds: ['/repo/node_modules/motion-utils/index.js'] } : {}) }));
+    expect(evaluateBudget(chunks).failures).toEqual([]);
+    chunks.at(-1).gzipBytes++;
+    expect(evaluateBudget(chunks).failures.join()).toContain(`${name} is ${limit + 1} B`);
+  });
+
+  it('checks font preloads by emitted URL, count and size', () => {
+    const assets = [{ ...ASSETS[1], source: '@font-face{font-family:Test;src:url("../font.woff2")}' }, { fileName: 'index.html', source: '<link rel="preload" as="font" href="/font.woff2" crossorigin type="font/woff2">' }, { fileName: 'font.woff2', bytes: 30_000 }];
+    expect(evaluateBudget(build(), BUDGET, assets).failures).toEqual([]);
+    assets.at(-1).bytes++;
+    expect(evaluateBudget(build(), BUDGET, assets).failures.join()).toContain('Font preload font.woff2 is 30001 B');
+    assets[1].source += assets[1].source;
+    expect(evaluateBudget(build(), BUDGET, assets).failures.join()).toContain('Font preload count is 2');
+    assets.pop();
+    expect(() => evaluateBudget(build(), BUDGET, assets)).toThrow('Missing font asset');
+  });
+
+  it('rejects a preload for an emitted font absent from font-face declarations', () => {
+    const assets = [
+      { ...ASSETS[0], source: '<link rel="preload" as="font" href="/unused.woff2">' },
+      { ...ASSETS[1], source: '@font-face{font-family:Test;src:url("../used.woff2")} .icon{background:url("../unused.woff2")}' },
+      { fileName: 'used.woff2', bytes: 100 }, { fileName: 'unused.woff2', bytes: 100 },
+    ];
+    expect(evaluateBudget(build(), BUDGET, assets).failures.join()).toContain('Font preload unused.woff2 has no matching @font-face URL');
+    assets[0].source = '<link rel="preload" as="font" href="/used.woff2">';
+    expect(evaluateBudget(build(), BUDGET, assets).failures).toEqual([]);
+  });
+
+  it('resolves nested font-face URLs and requires the same query string on the preload', () => {
+    const assets = [
+      { ...ASSETS[0], source: '<link rel="preload" as="font" href="/font.woff2?v=1">' },
+      { ...ASSETS[1], source: '@media screen{@font-face{font-family:Test;src:url("../font.woff2?v=1")}}' },
+      { fileName: 'font.woff2', bytes: 100 },
+    ];
+    expect(evaluateBudget(build(), BUDGET, assets).failures).toEqual([]);
+    assets[0].source = '<link rel="preload" as="font" href="/font.woff2?v=2">';
+    expect(evaluateBudget(build(), BUDGET, assets).failures.join()).toContain('has no matching @font-face URL');
+  });
+
+  it('fails loudly for missing expected outputs and invalid config', () => {
+    expect(() => evaluateBudget(build(), BUDGET, [])).toThrow('Missing emitted HTML');
+    expect(() => evaluateBudget(build(), BUDGET, ASSETS.slice(0, 1))).toThrow('Missing emitted CSS');
+    const chunks = build();
+    chunks[0].imports.push('missing.js');
+    expect(() => evaluateBudget(chunks)).toThrow('Missing static import missing.js');
+    for (const invalid of [undefined, -1, Infinity, '6000']) {
+      expect(() => evaluateBudget(build(), { ...BUDGET, cssGzipBytes: invalid })).toThrow('Invalid budget');
+    }
+  });
+
+  it.each(['/repo/node_modules/@new/runtime/index.js', '/repo/node_modules/parent/node_modules/@new/runtime/index.js'])('requires an offset for a direct runtime package resolved at %s', (id) => {
+    const chunks = build({ entryBytes: 200_001 });
+    chunks[0].moduleIds.push(id);
+    expect(evaluateBudget(chunks, BUDGET, ASSETS, ['@new/runtime']).failures.join()).toContain('Dependency offset');
+    chunks[0].gzipBytes--;
+    expect(evaluateBudget(chunks, BUDGET, ASSETS, ['@new/runtime']).failures).toEqual([]);
+  });
+
+  it('does not flag an already-baselined nested runtime dependency on unrelated tolerated growth', () => {
+    const chunks = build({ entryBytes: 200_001 });
+    chunks[0].moduleIds.push('/repo/node_modules/hoist-non-react-statics/node_modules/react-is/index.js');
+    const budget = { ...BUDGET, dependencyOffset: { ...BUDGET.dependencyOffset, initialDependencies: ['react-dom', 'react-is'] } };
+    expect(evaluateBudget(chunks, budget, ASSETS, ['react-is']).failures).toEqual([]);
   });
 });
