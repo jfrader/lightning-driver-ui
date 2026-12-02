@@ -221,7 +221,7 @@ export function AppShell() {
           </>
         )}
         <Suspense fallback={null}>
-          {palette.open && <NavPalette open onOpenChange={palette.setOpen} />}
+          {palette.open && <NavPalette open onOpenChange={palette.setOpen} recency={palette.recency} />}
           {search.operation && <NodeMoneySheet />}
         </Suspense>
       </MoneySheetContext>

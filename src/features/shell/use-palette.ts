@@ -23,6 +23,7 @@ export function usePalette() {
   const router = useRouter();
   const returnFocus = useRef<HTMLElement | null>(null);
   const invoker = useRef<HTMLElement | null>(null);
+  const recency = useRef({ values: new Map<string, number>(), sequence: 0 });
   const entered = useOverlayEntry('paletteEntry', open);
 
   const setOpen = useCallback((next: boolean) => {
@@ -64,5 +65,5 @@ export function usePalette() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [setOpen]);
 
-  return { open, setOpen, invoker };
+  return { open, setOpen, invoker, recency: recency.current };
 }

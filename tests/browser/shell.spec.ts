@@ -274,6 +274,30 @@ test('the palette opens with the keyboard, traps focus and returns it on close',
     expect(escaped).toBe(false);
   }
 
+  const input = dialog.getByRole('combobox', { name: 'Go to', exact: true });
+  await input.fill('invoices');
+  await expect(dialog.getByRole('option')).toHaveText(['Invoices', 'Pay invoice…', 'Create invoice…']);
+  await expect(dialog.getByRole('status')).toHaveText('3 results');
+  await input.press('ArrowDown');
+  await expect(dialog.getByRole('option', { name: 'Pay invoice…', exact: true })).toHaveAttribute('aria-selected', 'true');
+  await input.fill('invoice lightning');
+  await expect(dialog.getByRole('option')).toHaveText(['Pay invoice…']);
+  await input.fill('zzzzzzzz');
+  await expect(dialog.getByRole('option')).toHaveCount(0);
+  await expect(dialog.getByRole('status')).toHaveText('0 results');
+  await input.clear();
+  for (const edge of ['End', 'Home']) {
+    await input.press(edge);
+    const active = dialog.getByRole('option', { selected: true });
+    await expect(active).toBeInViewport();
+    const option = await active.boundingBox();
+    const list = await dialog.getByRole('listbox').boundingBox();
+    expect(option).not.toBeNull();
+    expect(list).not.toBeNull();
+    expect(option!.y).toBeGreaterThanOrEqual(list!.y);
+    expect(option!.y + option!.height).toBeLessThanOrEqual(list!.y + list!.height + 1);
+  }
+
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
   await expect(skip).toBeFocused();

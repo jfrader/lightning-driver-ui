@@ -1,5 +1,5 @@
 import { CommandPalette, type CommandPaletteItemRecord } from '@jfrader/ui';
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { fleetQueryOptions } from '../../api/node-queries';
@@ -10,26 +10,29 @@ import { ACTION_SURFACES, FORM_DESTINATIONS, GLOBAL_DESTINATIONS, NODE_DESTINATI
 import { useShellNode } from './use-shell-node';
 import { TOUCH_TARGET } from '../../config';
 import { useDesktopShell } from './use-shell-layout';
+import { createCommandFilter, rankCommands } from './command-ranking';
 
 interface NavPaletteProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  recency: { values: Map<string, number>; sequence: number };
 }
 
 /**
  * Ctrl/⌘-K: a closed list of destinations, form openings and node switches. Every item only
  * navigates; nothing here creates, authorizes or confirms an operation.
  */
-export function NavPalette({ open, onOpenChange }: NavPaletteProps) {
+export function NavPalette({ open, onOpenChange, recency }: NavPaletteProps) {
   const desktop = useDesktopShell();
   const navigate = useNavigate();
   const selected = useRef(false);
+  const [query, setQuery] = useState('');
   const destination = { replace: true, state: { paletteEntry: false } } as const;
   const { nodeId, node } = useShellNode();
   const fleet = useQuery(fleetQueryOptions());
   const switchLocked = useConfirmInFlight();
 
-  const items: CommandPaletteItemRecord[] = [];
+  const items: (CommandPaletteItemRecord & { label: string })[] = [];
   // Forms first: the palette is a shortcut to act, not only to navigate. On an empty query the
   // operator should see Pay invoice / Create invoice before a list of destinations.
   if (nodeId !== null && node) {
@@ -88,17 +91,30 @@ export function NavPalette({ open, onOpenChange }: NavPaletteProps) {
     disabled: switchLocked,
     onSelect: () => void navigate({ ...destination, to: '/fleet', search: {} }),
   });
+  const ranked = rankCommands(items, query, recency.values);
+  // Re-register the collection when its order changes; retained floating-list indices otherwise
+  // follow the old order. Keep the input mounted so typing and focus remain uninterrupted.
+  const resultOrderKey = JSON.stringify(ranked.map((item) => item.value));
 
   return (
     <CommandPalette
       label="Go to"
       placeholder="Go to or open a form"
       emptyMessage="No matching destination"
-      items={items}
+      items={ranked}
+      filter={createCommandFilter(items)}
       open={open}
       onOpenChange={(next) => { if (!selected.current) onOpenChange(next); }}
-      onSelect={() => { selected.current = true; }}
-      slotProps={{ item: { sx: { minBlockSize: desktop ? undefined : TOUCH_TARGET } }, list: { sx: { maxBlockSize: 'min(60dvh, 520px)', scrollbarWidth: 'thin' } } }}
+      onSelect={(item) => {
+        if (item.disabled) return;
+        recency.values.set(item.value, ++recency.sequence);
+        selected.current = true;
+      }}
+      slotProps={{
+        input: { onChange: (event) => setQuery(event.currentTarget.value) },
+        item: { sx: { minBlockSize: desktop ? undefined : TOUCH_TARGET } },
+        list: { key: resultOrderKey, sx: { maxBlockSize: 'min(60dvh, 520px)', scrollbarWidth: 'thin' } },
+      }}
     />
   );
 }
