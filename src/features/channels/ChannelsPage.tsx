@@ -8,6 +8,7 @@ import type { Channel } from '../../api/types';
 import { ButtonLink } from '../../components/ButtonLink';
 import { FilterSelect } from '../../components/FilterSelect';
 import { PageHeader } from '../../components/PageHeader';
+import { usePageQueryPending } from '../../components/page-pending-context';
 import { PagedList } from '../../components/PagedList';
 import type { ResourceColumn } from '../../components/ResourceList';
 import { RowBody, RowLine } from '../../components/RowLayout';
@@ -74,6 +75,7 @@ export function ChannelsPage() {
   const search = route.useSearch();
   const navigate = route.useNavigate();
   const channels = useQuery(channelsQueryOptions(node.id, { state: search.state, cursor: search.cursor }));
+  usePageQueryPending(channels, node.id);
 
   const open: Open = useCallback((channel, label) => (
     <TextLink

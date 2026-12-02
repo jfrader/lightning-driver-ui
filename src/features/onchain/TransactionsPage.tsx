@@ -7,6 +7,7 @@ import type { Transaction } from '../../api/types';
 import { ButtonLink } from '../../components/ButtonLink';
 import { InspectorLayout } from '../../components/InspectorLayout';
 import { PageHeader } from '../../components/PageHeader';
+import { usePageQueryPending } from '../../components/page-pending-context';
 import { PagedList } from '../../components/PagedList';
 import type { ResourceColumn } from '../../components/ResourceList';
 import { RowBody, RowLine } from '../../components/RowLayout';
@@ -95,6 +96,7 @@ export function TransactionsPage() {
   const search = route.useSearch();
   const navigate = route.useNavigate();
   const transactions = useQuery(transactionsQueryOptions(node.id, { cursor: search.cursor }));
+  usePageQueryPending(transactions, node.id);
   const selected = search.selected
     ? (transactions.data?.items.find((transaction) => transaction.txid === search.selected) ?? null)
     : undefined;

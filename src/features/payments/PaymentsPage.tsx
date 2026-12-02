@@ -1,4 +1,5 @@
 import { useCallback, useMemo, type ReactNode } from 'react';
+import { usePageQueryPending } from '../../components/page-pending-context';
 import { Flex, type SortState } from '@jfrader/ui';
 import { useQuery } from '@tanstack/react-query';
 import { getRouteApi } from '@tanstack/react-router';
@@ -45,6 +46,7 @@ export function PaymentsPage() {
   const search = route.useSearch();
   const navigate = route.useNavigate();
   const payments = useQuery(paymentsQueryOptions(node.id, { status: search.status, cursor: search.cursor }));
+  usePageQueryPending(payments, node.id);
 
   const sort = useMemo(() => search.sort ? { columnId: search.sort, direction: search.dir ?? 'desc' as const } : null, [search.sort, search.dir]);
   const onSort = useCallback((next: SortState | null) =>

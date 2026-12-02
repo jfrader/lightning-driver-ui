@@ -8,6 +8,7 @@ import type { Peer } from '../../api/types';
 import { ButtonLink } from '../../components/ButtonLink';
 import { InspectorLayout } from '../../components/InspectorLayout';
 import { PageHeader } from '../../components/PageHeader';
+import { usePageQueryPending } from '../../components/page-pending-context';
 import { PagedList } from '../../components/PagedList';
 import type { ResourceColumn } from '../../components/ResourceList';
 import { RowBody, RowLine } from '../../components/RowLayout';
@@ -74,6 +75,7 @@ function LightningPeersPage() {
   const search = route.useSearch();
   const navigate = route.useNavigate();
   const peers = useQuery(peersQueryOptions(node.id, { cursor: search.cursor }));
+  usePageQueryPending(peers, node.id);
 
   const open: Open = useCallback((peer, label) => (
     <TextLink

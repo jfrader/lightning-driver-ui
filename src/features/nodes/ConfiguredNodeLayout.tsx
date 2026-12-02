@@ -1,7 +1,6 @@
 import { Alert, Flex } from '@jfrader/ui';
 import { Outlet, useLocation } from '@tanstack/react-router';
 import type { NodeSummary } from '../../api/types';
-import { NodeHeader } from './NodeHeader';
 import { ButtonLink } from '../../components/ButtonLink';
 import { destinationOf, surfacesFor, NODE_DESTINATIONS } from '../shell/nav-model';
 import { useControlSize } from '../shell/use-shell-layout';
@@ -19,7 +18,6 @@ export function ConfiguredNodeLayout({ node }: { node: NodeSummary }) {
           `/nodes/${node.id}${NODE_DESTINATIONS[destination].segment ? `/${NODE_DESTINATIONS[destination].segment}` : ''}`));
   return (
     <Flex direction="column" gap="md">
-      <NodeHeader node={node} />
       {unavailable ? (
         <>
           <Alert tone="info" title="Not available for this node" />

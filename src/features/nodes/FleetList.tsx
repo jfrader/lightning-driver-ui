@@ -5,6 +5,7 @@ import { fleetQueryOptions } from '../../api/node-queries';
 import type { NodeSummary } from '../../api/types';
 import { ListTime } from '../../components/ListTime';
 import { PagedList } from '../../components/PagedList';
+import { usePageQueryPending } from '../../components/page-pending-context';
 import type { ResourceColumn } from '../../components/ResourceList';
 import { RowBody, RowLine } from '../../components/RowLayout';
 import { ROW_PRIMARY_LINK } from '../../components/row-link';
@@ -130,6 +131,7 @@ const renderRow = (node: NodeSummary) => <FleetRow node={node} />;
  */
 export function FleetList({ cursor, onPage }: FleetListProps) {
   const fleet = useQuery(fleetQueryOptions(cursor));
+  usePageQueryPending(fleet);
   return (
     <PagedList
       caption="Nodes"

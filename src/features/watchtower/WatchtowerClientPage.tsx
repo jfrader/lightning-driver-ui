@@ -13,6 +13,7 @@ import { Freshness } from '../../components/Freshness';
 import { InspectorLayout } from '../../components/InspectorLayout';
 import { LoadingState } from '../../components/LoadingState';
 import { PageHeader } from '../../components/PageHeader';
+import { usePageQueryPending } from '../../components/page-pending-context';
 import { PagedList } from '../../components/PagedList';
 import { ROW_PRIMARY_LINK } from '../../components/row-link';
 import { Section } from '../../components/Section';
@@ -140,6 +141,7 @@ function Towers({ nodeId }: { nodeId: string }) {
 export function WatchtowerClientPage() {
   const node = useCurrentNode();
   const query = useQuery(watchtowerClientQueryOptions(node.id));
+  usePageQueryPending(query, node.id);
   return (
     <Flex direction="column" gap="lg">
       <PageHeader title="Watchtower client" />

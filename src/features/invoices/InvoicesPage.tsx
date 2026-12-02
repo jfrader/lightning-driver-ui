@@ -9,6 +9,7 @@ import { ButtonLink } from '../../components/ButtonLink';
 import { FilterSelect } from '../../components/FilterSelect';
 import { InspectorLayout } from '../../components/InspectorLayout';
 import { PageHeader } from '../../components/PageHeader';
+import { usePageQueryPending } from '../../components/page-pending-context';
 import { PagedList } from '../../components/PagedList';
 import type { ResourceColumn } from '../../components/ResourceList';
 import { RowBody, RowLine } from '../../components/RowLayout';
@@ -83,6 +84,7 @@ export function InvoicesPage() {
   const search = route.useSearch();
   const navigate = route.useNavigate();
   const invoices = useQuery(invoicesQueryOptions(node.id, { status: search.status, cursor: search.cursor }));
+  usePageQueryPending(invoices, node.id);
   const selected = search.selected
     ? (invoices.data?.items.find((invoice) => invoice.payment_hash === search.selected) ?? null)
     : undefined;
