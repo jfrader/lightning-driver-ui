@@ -6,7 +6,7 @@ import type { components } from '../../api/generated/schema';
 import { ButtonLink } from '../../components/ButtonLink';
 import { DetailList } from '../../components/DetailList';
 import { InspectorLayout } from '../../components/InspectorLayout';
-import { PageHeader } from '../../components/PageHeader';
+import { usePageQueryPending } from '../../components/page-pending-context';
 import { PagedList } from '../../components/PagedList';
 import { ROW_PRIMARY_LINK } from '../../components/row-link';
 import { Section } from '../../components/Section';
@@ -47,6 +47,7 @@ export function BitcoinPeersPage() {
   const search = route.useSearch();
   const navigate = route.useNavigate();
   const peers = useQuery(bitcoinPeersQueryOptions(node.id, search.cursor));
+  usePageQueryPending(peers, node.id);
   const open = (peer: Peer) => (
     <TextLink
       from="/nodes/$nodeId/peers"
@@ -61,7 +62,6 @@ export function BitcoinPeersPage() {
   return (
     <Flex direction="column" gap="md">
       <InspectorLayout
-        header={<PageHeader title="Peers" />}
         inspectorLabel="Selected Bitcoin peer"
         list={
           <PagedList

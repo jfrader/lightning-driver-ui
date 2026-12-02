@@ -1,0 +1,56 @@
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { keyframes } from '@emotion/react';
+import { styled } from '@jfrader/ui';
+import { vars as theme } from '@jfrader/tokens/vars';
+import { PAGE_BODY_FADE_MS, REDUCED_MOTION_MEDIA, REDUCED_MOTION_QUERY } from '../config';
+import { useMediaQuery } from '../lib/use-media-query';
+import { VisuallyHidden } from './VisuallyHidden';
+
+const blink = keyframes({ '0%, 100%': { opacity: 1 }, '50%': { opacity: .2 } });
+const enter = keyframes({ from: { opacity: 0 }, to: { opacity: 1 } });
+const Frame = styled.div({ position: 'relative', minInlineSize: 0 });
+const Body = styled.div({
+  transition: `opacity ${PAGE_BODY_FADE_MS}ms ${theme.motion.easeStandard}`,
+  '&[data-phase="pending"]': { opacity: 0 },
+  '&[data-phase="entering"]': { animation: `${enter} ${PAGE_BODY_FADE_MS}ms ${theme.motion.easeStandard}` },
+  [REDUCED_MOTION_MEDIA]: { transition: 'none', animation: 'none !important' },
+});
+const Cursor = styled.span({
+  position: 'absolute', top: 14, left: 10, width: 8, height: 16, borderRadius: 2,
+  backgroundColor: theme.color.text, pointerEvents: 'none', zIndex: 1,
+  animation: `${blink} 1s cubic-bezier(.25,.46,.45,.94) infinite`,
+  [REDUCED_MOTION_MEDIA]: { animation: 'none', opacity: 1 },
+  '@media (forced-colors: active)': { backgroundColor: 'CanvasText' },
+});
+
+/** One page episode; callers aggregate code and blocking data before passing pending. */
+export function PendingRegion({ pending, label, children }: { pending: boolean; label: string; children: ReactNode }) {
+  const reduced = useMediaQuery(REDUCED_MOTION_QUERY);
+  const [entering, setEntering] = useState(pending);
+  const body = useRef<HTMLDivElement>(null);
+  const height = useRef(0);
+  useLayoutEffect(() => {
+    if (pending) setEntering(true);
+    if (!pending && reduced) setEntering(false);
+    if (pending || !body.current) return;
+    const measure = () => { height.current = body.current?.getBoundingClientRect().height ?? 0; };
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(body.current);
+    return () => observer.disconnect();
+  }, [pending, reduced]);
+  const active = pending || (entering && !reduced);
+  return (
+    <>
+      <VisuallyHidden role="status" aria-live="polite" aria-atomic="true">{active ? label : ''}</VisuallyHidden>
+      <Frame data-testid="page-body" aria-busy={active} style={active ? { minHeight: height.current } : undefined}>
+        <Body ref={body} inert={pending} data-phase={pending ? 'pending' : active ? 'entering' : 'ready'}
+          onAnimationEnd={(event) => { if (event.target === event.currentTarget && !pending) setEntering(false); }}>
+          {children}
+        </Body>
+        {active && <Cursor data-testid="page-cursor" aria-hidden="true" />}
+      </Frame>
+    </>
+  );
+}

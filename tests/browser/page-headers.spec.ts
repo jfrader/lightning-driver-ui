@@ -43,7 +43,7 @@ for (const width of [390, 1440]) {
       const listName = screen.list === undefined ? screen.title : screen.list;
       const content = listName
         ? page.getByRole(width < 768 ? 'list' : 'table', { name: listName, exact: true })
-        : title.locator('..').locator('..').locator(':scope > :nth-child(2)');
+        : page.getByTestId('page-body');
       await expect(content).toBeVisible();
       const contentRight = await content.evaluate(element => {
         let right = element.getBoundingClientRect().right;
@@ -60,7 +60,8 @@ for (const width of [390, 1440]) {
           return { top: box.top, bottom: box.bottom, height: box.height, width: box.width, left: box.left, right: box.right, centre: (box.top + box.bottom) / 2 };
         };
         const header = element.parentElement!;
-        const cluster = element.nextElementSibling;
+        const candidate = element.nextElementSibling;
+        const cluster = candidate?.querySelector('button, a') ? candidate : null;
         return {
           title: rect(element), header: rect(header),
           cluster: cluster ? rect(cluster) : null,

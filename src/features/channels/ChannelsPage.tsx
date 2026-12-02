@@ -7,7 +7,8 @@ import { channelsQueryOptions } from '../../api/node-queries';
 import type { Channel } from '../../api/types';
 import { ButtonLink } from '../../components/ButtonLink';
 import { FilterSelect } from '../../components/FilterSelect';
-import { PageHeader } from '../../components/PageHeader';
+import { PageHeaderActions } from '../../components/PageHeader';
+import { usePageQueryPending } from '../../components/page-pending-context';
 import { PagedList } from '../../components/PagedList';
 import type { ResourceColumn } from '../../components/ResourceList';
 import { RowBody, RowLine } from '../../components/RowLayout';
@@ -74,6 +75,7 @@ export function ChannelsPage() {
   const search = route.useSearch();
   const navigate = route.useNavigate();
   const channels = useQuery(channelsQueryOptions(node.id, { state: search.state, cursor: search.cursor }));
+  usePageQueryPending(channels, node.id);
 
   const open: Open = useCallback((channel, label) => (
     <TextLink
@@ -118,16 +120,13 @@ export function ChannelsPage() {
     <Flex direction="column" gap="md">
       <InspectorLayout
         header={
-          <PageHeader
-            title="Channels"
-            actions={
-              <CapabilityAction node={node} capability="open_channel">
-                <ButtonLink to="/nodes/$nodeId/channels/new" params={{ nodeId: node.id }} search={search} size={size} variant="outline">
-                  Open channel…
-                </ButtonLink>
-              </CapabilityAction>
-            }
-          />
+          <PageHeaderActions>
+            <CapabilityAction node={node} capability="open_channel">
+              <ButtonLink to="/nodes/$nodeId/channels/new" params={{ nodeId: node.id }} search={search} size={size} variant="outline">
+                Open channel…
+              </ButtonLink>
+            </CapabilityAction>
+          </PageHeaderActions>
         }
         list={list}
         inspectorLabel="Selected channel"

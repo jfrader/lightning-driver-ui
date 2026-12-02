@@ -1,16 +1,15 @@
-import { styled } from '@jfrader/ui';
-import { visuallyHidden } from './visually-hidden';
-
-const Hidden = styled.span(visuallyHidden);
+import { PagePending } from './page-pending';
+import { useRouterState } from '@tanstack/react-router';
+import { VisuallyHidden } from './VisuallyHidden';
+import { isSheetRoute } from '../features/shell/page-metadata';
 
 /**
- * Shown only while a screen's code loads for longer than the router's pending delay. It draws
- * nothing, so the shell around it does not move and the screen appears in place.
+ * Page code participates in the surrounding episode. Before authentication has produced a shell,
+ * retain the standalone accessible bootstrap status.
  */
 export function RoutePending() {
+  const sheet = useRouterState({ select: state => isSheetRoute(state.location.pathname) });
   return (
-    <div role="status" aria-busy="true">
-      <Hidden>Loading</Hidden>
-    </div>
+    sheet ? <VisuallyHidden role="status">Loading</VisuallyHidden> : <PagePending />
   );
 }

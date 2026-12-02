@@ -1,5 +1,7 @@
-import type { ReactNode } from 'react';
+import { useContext, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { styled } from '@jfrader/ui';
+import { PageHeaderActionsContext } from './page-header-context';
 
 const Header = styled.div(({ theme }) => ({
   display: 'grid',
@@ -7,6 +9,7 @@ const Header = styled.div(({ theme }) => ({
   alignItems: 'center',
   gap: theme.space[2],
   minInlineSize: 0,
+  '&:has([data-page-header-actions]:empty)': { gridTemplateColumns: 'minmax(0, 1fr)' },
 }));
 
 const Actions = styled.div(({ theme }) => ({
@@ -16,6 +19,7 @@ const Actions = styled.div(({ theme }) => ({
   justifyContent: 'flex-end',
   gap: theme.space[2],
   minInlineSize: 0,
+  '&:has(> [data-page-header-actions]:empty)': { display: 'none' },
 }));
 
 const Title = styled.h2(({ theme }) => ({
@@ -45,4 +49,9 @@ export function PageHeader({ title, actions, level = 2 }: PageHeaderProps) {
       )}
     </Header>
   );
+}
+
+export function PageHeaderActions({ children }: { children: ReactNode }) {
+  const target = useContext(PageHeaderActionsContext);
+  return target ? createPortal(children, target) : null;
 }

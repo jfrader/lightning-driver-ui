@@ -4,6 +4,7 @@ import { getRouteApi } from '@tanstack/react-router';
 import { operationQueryOptions } from '../../api/node-queries';
 import { ErrorNotice } from '../../components/ErrorNotice';
 import { LoadingState } from '../../components/LoadingState';
+import { usePageQueryPending } from '../../components/page-pending-context';
 import { publicPolicyQueryOptions } from '../auth/queries';
 import { useNodeLookup } from '../nodes/use-current-node';
 import { isInFlight } from './labels';
@@ -29,6 +30,7 @@ export function OperationPage() {
     },
   });
 
+  usePageQueryPending(operation, `${nodeId}/${operationId}`);
   if (operation.isPending) return <LoadingState label="Loading operation" />;
   if (operation.isError && !operation.data) return <ErrorNotice error={operation.error} onRetry={() => void operation.refetch()} />;
   if (!operation.data) return null;

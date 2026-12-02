@@ -35,12 +35,14 @@ interface WorkLayoutProps {
   stacked?: boolean;
   asideRef?: Ref<HTMLElement>;
   asideTabIndex?: number;
+  /** Align an external page header with a body that has an inspector. */
+  reserveAside?: boolean;
 }
 
 /** Task column plus supporting context: beside it from 80rem, after it below that. */
-export function WorkLayout({ main, aside, asideLabel, mainWidth = '1fr', stacked = false, asideRef, asideTabIndex }: WorkLayoutProps) {
+export function WorkLayout({ main, aside, asideLabel, mainWidth = '1fr', stacked = false, asideRef, asideTabIndex, reserveAside = false }: WorkLayoutProps) {
   return (
-    <Grid measure={mainWidth} stacked={stacked || aside == null}>
+    <Grid measure={mainWidth} stacked={stacked || (aside == null && !reserveAside)}>
       <Column measure={mainWidth}>{main}</Column>
       {aside != null && <Aside ref={asideRef} tabIndex={asideTabIndex} stacked={stacked} aria-label={asideLabel}>{aside}</Aside>}
     </Grid>

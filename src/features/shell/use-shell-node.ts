@@ -10,6 +10,8 @@ export interface ShellNode {
   nodeId: string | null;
   /** Its registry entry; `null` while loading, for a former node, or off the node workspace. */
   node: NodeSummary | null;
+  /** True only after the registry has confirmed that this URL node is not configured. */
+  isFormerNode: boolean;
   /** Node the phone tabs open: the URL node, else the last opened one. */
   tabNodeId: string | null;
   destination: NodeDestination | null;
@@ -26,6 +28,7 @@ export function useShellNode(): ShellNode {
   return {
     nodeId,
     node: node ?? null,
+    isFormerNode: nodeId !== null && node === null,
     tabNodeId,
     destination: destinationOf(pathname),
     pathname,

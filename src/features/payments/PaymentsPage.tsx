@@ -1,4 +1,5 @@
 import { useCallback, useMemo, type ReactNode } from 'react';
+import { usePageQueryPending } from '../../components/page-pending-context';
 import { Flex, type SortState } from '@jfrader/ui';
 import { useQuery } from '@tanstack/react-query';
 import { getRouteApi } from '@tanstack/react-router';
@@ -6,7 +7,7 @@ import { paymentsQueryOptions } from '../../api/node-queries';
 import type { Payment } from '../../api/types';
 import { ButtonLink } from '../../components/ButtonLink';
 import { FilterSelect } from '../../components/FilterSelect';
-import { PageHeader } from '../../components/PageHeader';
+import { PageHeaderActions } from '../../components/PageHeader';
 import { PagedList } from '../../components/PagedList';
 import { ROW_PRIMARY_LINK } from '../../components/row-link';
 import { TextLink } from '../../components/TextLink';
@@ -45,6 +46,7 @@ export function PaymentsPage() {
   const search = route.useSearch();
   const navigate = route.useNavigate();
   const payments = useQuery(paymentsQueryOptions(node.id, { status: search.status, cursor: search.cursor }));
+  usePageQueryPending(payments, node.id);
 
   const sort = useMemo(() => search.sort ? { columnId: search.sort, direction: search.dir ?? 'desc' as const } : null, [search.sort, search.dir]);
   const onSort = useCallback((next: SortState | null) =>
@@ -87,16 +89,13 @@ export function PaymentsPage() {
     <Flex direction="column" gap="md">
       <InspectorLayout
         header={
-          <PageHeader
-            title="Payments"
-            actions={
-              <CapabilityAction node={node} capability="pay_invoice">
-                <MoneyActionButton action="pay_invoice" size={size} tone="accent" variant="solid">
-                  Pay invoice
-                </MoneyActionButton>
-              </CapabilityAction>
-            }
-          />
+          <PageHeaderActions>
+            <CapabilityAction node={node} capability="pay_invoice">
+              <MoneyActionButton action="pay_invoice" size={size} tone="accent" variant="solid">
+                Pay invoice
+              </MoneyActionButton>
+            </CapabilityAction>
+          </PageHeaderActions>
         }
         list={list}
         inspectorLabel="Selected payment"

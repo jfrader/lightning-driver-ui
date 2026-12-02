@@ -279,7 +279,7 @@ test('the palette opens with the keyboard, traps focus and returns it on close',
   await expect(skip).toBeFocused();
 });
 
-/** Records every `document.startViewTransition` call, one entry per screen change. */
+/** Page navigation must not capture the root; appearance changes still may. */
 async function recordViewTransitions(page: Page) {
   await page.addInitScript(() => {
     const calls: string[] = [];
@@ -300,20 +300,38 @@ async function changeScreen(page: Page) {
 }
 
 for (const reducedMotion of ['reduce', 'no-preference'] as const) {
-  test(`screen changes cross-fade with reduced motion ${reducedMotion}`, async ({ page }) => {
+  test(`page loading transitions only the body with reduced motion ${reducedMotion}`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion });
     const viewTransitions = await recordViewTransitions(page);
     await installSyntheticApi(page);
+    let release!: () => void;
+    const ready = new Promise<void>(resolve => { release = resolve; });
+    await page.route('**/api/v1/nodes/lnd-lab/channels*', async route => {
+      await ready;
+      await route.fallback();
+    });
     await page.goto('/nodes/lnd-lab');
-    await expect(page.getByRole('heading', { name: 'LND lab' })).toBeVisible();
+    const identity = page.getByRole('heading', { name: 'LND lab' });
+    await expect(identity).toBeVisible();
+    const original = await identity.elementHandle();
     await changeScreen(page);
-
-    const calls = await viewTransitions();
-    if (reducedMotion === 'reduce') {
-      expect(calls).toEqual([]);
-      return;
-    }
-    expect(calls).toEqual(['/nodes/lnd-lab/channels']);
+    const heading = page.getByRole('heading', { name: 'Channels', exact: true });
+    await expect(heading).toBeVisible();
+    await expect(page.getByTestId('page-cursor')).toBeVisible();
+    await expect(page.getByTestId('page-body')).toHaveAttribute('aria-busy', 'true');
+    expect(await original!.evaluate(element => element.isConnected)).toBe(true);
+    const pendingBox = await identity.boundingBox();
+    expect(await heading.evaluate(element => !!element.closest('[inert], [aria-busy="true"]'))).toBe(false);
+    const body = page.getByTestId('page-body').locator(':scope > :first-child');
+    await expect(body).toHaveAttribute('inert', '');
+    expect(await body.evaluate(element => getComputedStyle(element).transitionProperty)).toBe(reducedMotion === 'reduce' ? 'none' : 'opacity');
+    expect(await page.getByTestId('page-cursor').evaluate(element => getComputedStyle(element).animationName === 'none')).toBe(reducedMotion === 'reduce');
+    expect(await viewTransitions()).toEqual([]);
+    release();
+    await expect(page.getByTestId('page-cursor')).toHaveCount(0);
+    await expect(body).not.toHaveAttribute('inert', '');
+    await expect(page.getByTestId('page-body')).toHaveAttribute('aria-busy', 'false');
+    expect(await identity.boundingBox()).toEqual(pendingBox);
   });
 }
 

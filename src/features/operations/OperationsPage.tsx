@@ -4,7 +4,7 @@ import { getRouteApi } from '@tanstack/react-router';
 import { useOperationList } from './use-operation-list';
 import type { Operation } from '../../api/types';
 import { FilterSelect } from '../../components/FilterSelect';
-import { PageHeader } from '../../components/PageHeader';
+import { usePageQueryPending } from '../../components/page-pending-context';
 import { PagedList } from '../../components/PagedList';
 import type { ResourceColumn } from '../../components/ResourceList';
 import { RowBody, RowLine } from '../../components/RowLayout';
@@ -80,9 +80,9 @@ export function OperationsPage() {
   const search = route.useSearch();
   const navigate = route.useNavigate();
   const operations = useOperationList(nodeId, { state: search.state, kind: search.kind, cursor: search.cursor });
+  usePageQueryPending(operations, nodeId);
   return (
     <Flex direction="column" gap="md">
-      <PageHeader title="Operations" />
       <Flex wrap gap="sm">
         <FilterSelect
           label="State"

@@ -6,19 +6,19 @@ import { DetailList } from '../../components/DetailList';
 import { ErrorNotice } from '../../components/ErrorNotice';
 import { Freshness } from '../../components/Freshness';
 import { LoadingState } from '../../components/LoadingState';
-import { PageHeader } from '../../components/PageHeader';
+import { usePageQueryPending } from '../../components/page-pending-context';
 import { Section } from '../../components/Section';
 import { useCurrentNode } from '../nodes/use-current-node';
 
 export function WatchtowerServerPage() {
   const node = useCurrentNode();
   const query = useQuery(watchtowerServerQueryOptions(node.id));
+  usePageQueryPending(query, node.id);
   if (query.isPending) return <LoadingState label="Loading watchtower server" />;
   if (query.isError) return <ErrorNotice error={query.error} onRetry={() => void query.refetch()} />;
   const info = query.data;
   return (
     <Flex direction="column" gap="lg">
-      <PageHeader title="Watchtower server" />
       <Section title="Identity">
         <DetailList
           items={[
