@@ -24,6 +24,8 @@ describe('page pending region', () => {
     expect(status).toHaveTextContent('Loading payments…');
     rerender(view(false, false));
     expect(screen.getByTestId('page-cursor')).toBe(cursor);
+    // Incoming controls are usable as soon as their prerequisites settle, not after motion ends.
+    expect(screen.getByText('Payment result').closest('[inert]')).toBeNull();
     fireEvent(screen.getByText('Payment result').parentElement!, new Event('webkitAnimationEnd', { bubbles: true }));
     expect(screen.queryByTestId('page-cursor')).not.toBeInTheDocument();
     expect(screen.getByTestId('page-body')).toHaveAttribute('aria-busy', 'false');

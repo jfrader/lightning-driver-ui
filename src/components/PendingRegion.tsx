@@ -45,7 +45,7 @@ export function PendingRegion({ pending, label, children }: { pending: boolean; 
     <>
       <VisuallyHidden role="status" aria-live="polite" aria-atomic="true">{active ? label : ''}</VisuallyHidden>
       <Frame data-testid="page-body" aria-busy={active} style={active ? { minHeight: height.current } : undefined}>
-        <Body ref={body} inert={active} data-phase={pending ? 'pending' : active ? 'entering' : 'ready'}
+        <Body ref={body} inert={pending} data-phase={pending ? 'pending' : active ? 'entering' : 'ready'}
           onAnimationEnd={(event) => { if (event.target === event.currentTarget && !pending) setEntering(false); }}>
           {children}
         </Body>

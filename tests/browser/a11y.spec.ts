@@ -51,13 +51,15 @@ test.describe('reduced motion', () => {
     return () => page.evaluate(() => (window as unknown as { __motion: { animate: number; viewTransitions: number } }).__motion);
   }
 
-  async function changeScreenThenTheme(page: Page) {
+  async function changeScreenThenTheme(page: Page, motion: () => Promise<{ animate: number; viewTransitions: number }>) {
     await installSyntheticApi(page);
     await page.goto('/nodes/lnd-lab');
     await expect(page.getByRole('heading', { name: 'LND lab' })).toBeVisible();
     const nav = isPhone(page) ? 'Sections' : 'Node sections';
     await page.getByRole('navigation', { name: nav }).getByRole('link', { name: isPhone(page) ? 'More' : 'Channels' }).click();
     await expect(page.getByRole('radiogroup', { name: 'Theme' })).toBeVisible();
+    await expect(page.getByTestId('page-body')).toHaveAttribute('aria-busy', 'false');
+    expect(await motion()).toEqual({ animate: 0, viewTransitions: 0 });
     await page.getByRole('radiogroup', { name: 'Theme' }).getByRole('radio', { name: 'Light' }).click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   }
@@ -65,16 +67,15 @@ test.describe('reduced motion', () => {
   test('reduce: no screen animation and no view transition', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     const motion = await recordMotion(page);
-    await changeScreenThenTheme(page);
+    await changeScreenThenTheme(page, motion);
     expect(await motion()).toEqual({ animate: 0, viewTransitions: 0 });
   });
 
-  test('no preference: the screen change crossfades and the theme crossfades once', async ({ page }) => {
+  test('no preference: page navigation leaves the root alone and the theme crossfades once', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     const motion = await recordMotion(page);
-    await changeScreenThenTheme(page);
-    // One view transition for the screen change, one for the theme.
-    expect(await motion()).toEqual({ animate: 0, viewTransitions: 2 });
+    await changeScreenThenTheme(page, motion);
+    expect(await motion()).toEqual({ animate: 0, viewTransitions: 1 });
   });
 });
 

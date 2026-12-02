@@ -8,6 +8,7 @@ import { PageHeaderActionsContext } from '../../components/page-header-context';
 import { PagePendingBoundary } from '../../components/page-pending';
 import { WorkLayout } from '../../components/WorkLayout';
 import { NodeHeader } from '../nodes/NodeHeader';
+import { FormerNodeHeader } from '../nodes/FormerNodeHeader';
 import { pageIdentity, pageLoadingLabel, pageTitle } from './page-metadata';
 
 const Region = styled.div(({ theme }) => ({ display: 'flex', flexDirection: 'column', gap: theme.space[4], minInlineSize: 0 }));
@@ -30,6 +31,7 @@ export function ContentRegion({ children }: { children: ReactNode }) {
   return (
     <Region>
       {node && <NodeHeader node={node} />}
+      {nodeId && node === null && <FormerNodeHeader nodeId={nodeId} />}
       {header && <WorkLayout main={header} aside={null} asideLabel="" reserveAside={!!route.selected} />}
       <PageHeaderActionsContext value={routePending ? null : actions}>
         <PagePendingBoundary pageKey={pageKey} pending={routePending} label={pageLoadingLabel(route.pathname)}>

@@ -1,5 +1,4 @@
 import { Alert, Flex, styled } from '@jfrader/ui';
-import { Outlet } from '@tanstack/react-router';
 import { InlineCode } from '../../components/InlineCode';
 import { ButtonLink } from '../../components/ButtonLink';
 import { useControlSize } from '../shell/use-shell-layout';
@@ -12,7 +11,7 @@ const Title = styled.h1(({ theme }) => ({
 }));
 
 /** A node ID the server no longer configures: its journal stays readable, nothing else. */
-export function FormerNodeLayout({ nodeId }: { nodeId: string }) {
+export function FormerNodeHeader({ nodeId }: { nodeId: string }) {
   const size = useControlSize();
   return (
     <Flex direction="column" gap="md">
@@ -27,7 +26,6 @@ export function FormerNodeLayout({ nodeId }: { nodeId: string }) {
           <ButtonLink to="/fleet" size={size} variant="outline">Fleet</ButtonLink>
         </Flex>
       </Alert>
-      <Outlet />
     </Flex>
   );
 }
