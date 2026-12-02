@@ -1,4 +1,4 @@
-import { destinationOf, NODE_DESTINATIONS } from './nav-model';
+import { destinationOf, GLOBAL_DESTINATIONS, NODE_DESTINATIONS } from './nav-model';
 
 /** Sheet paths share their parent page episode; query/search changes are local work. */
 export function pageIdentity(pathname: string) {
@@ -8,10 +8,14 @@ export function pageIdentity(pathname: string) {
   return `/${parts.slice(0, 3).join('/')}`;
 }
 
+export function isSheetRoute(pathname: string): boolean {
+  return pageIdentity(pathname) !== pathname;
+}
+
 export function pageTitle(pathname: string): string | null {
   if (pathname === '/') return 'Choose a node';
-  if (pathname === '/fleet') return 'Fleet';
-  if (pathname === '/more') return 'More';
+  if (pathname === GLOBAL_DESTINATIONS.fleet.to) return GLOBAL_DESTINATIONS.fleet.label;
+  if (pathname === GLOBAL_DESTINATIONS.more.to) return GLOBAL_DESTINATIONS.more.label;
   const destination = destinationOf(pathname);
   if (!destination || destination === 'overview') return null;
   if (destination === 'operations' && pathname.split('/').filter(Boolean).length > 3) return 'Operation';

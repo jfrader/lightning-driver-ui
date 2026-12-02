@@ -7,7 +7,7 @@ import { paymentsQueryOptions } from '../../api/node-queries';
 import type { Payment } from '../../api/types';
 import { ButtonLink } from '../../components/ButtonLink';
 import { FilterSelect } from '../../components/FilterSelect';
-import { PageHeader } from '../../components/PageHeader';
+import { PageHeaderActions } from '../../components/PageHeader';
 import { PagedList } from '../../components/PagedList';
 import { ROW_PRIMARY_LINK } from '../../components/row-link';
 import { TextLink } from '../../components/TextLink';
@@ -89,16 +89,13 @@ export function PaymentsPage() {
     <Flex direction="column" gap="md">
       <InspectorLayout
         header={
-          <PageHeader
-            title="Payments"
-            actions={
-              <CapabilityAction node={node} capability="pay_invoice">
-                <MoneyActionButton action="pay_invoice" size={size} tone="accent" variant="solid">
-                  Pay invoice
-                </MoneyActionButton>
-              </CapabilityAction>
-            }
-          />
+          <PageHeaderActions>
+            <CapabilityAction node={node} capability="pay_invoice">
+              <MoneyActionButton action="pay_invoice" size={size} tone="accent" variant="solid">
+                Pay invoice
+              </MoneyActionButton>
+            </CapabilityAction>
+          </PageHeaderActions>
         }
         list={list}
         inspectorLabel="Selected payment"

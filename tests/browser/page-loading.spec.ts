@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import { fixture, installSyntheticApi } from './synthetic-api';
+import { FIXTURE_NOW, fixture, installSyntheticApi } from './synthetic-api';
 import { installMonitoringApi } from './monitoring-api';
 
 function gate() {
@@ -9,6 +9,51 @@ function gate() {
   const wait = new Promise<void>(resolve => { release = resolve; });
   return { wait, release };
 }
+
+test('authenticated bootstrap keeps its existing delayed status and minimum presentation', async ({ page }) => {
+  await page.clock.install({ time: FIXTURE_NOW });
+  await installSyntheticApi(page);
+  await page.clock.pauseAt(FIXTURE_NOW);
+  const session = gate();
+  let requested = false;
+  await page.route('**/api/v1/session', async route => {
+    requested = true;
+    await session.wait;
+    await route.fallback();
+  });
+  await page.goto('/fleet');
+  await expect.poll(() => requested).toBe(true);
+  const status = page.getByRole('status').filter({ hasText: /^Loading$/ });
+  await page.clock.runFor(999);
+  await expect(status).toHaveCount(0);
+  await page.clock.runFor(1);
+  await expect(status).toHaveCount(1);
+  const response = page.waitForResponse('**/api/v1/session');
+  session.release();
+  await response;
+  await page.clock.runFor(1);
+  await expect(status).toHaveCount(1);
+  await page.clock.runFor(498);
+  await expect(status).toHaveCount(1);
+  await page.clock.runFor(1);
+  await expect(page.getByRole('heading', { name: 'Fleet', exact: true })).toBeVisible();
+});
+
+test('a pending shell node lookup does not claim the node is no longer configured', async ({ page }) => {
+  await installSyntheticApi(page);
+  const node = gate();
+  await page.route('**/api/v1/nodes/lnd-lab', async route => {
+    await node.wait;
+    await route.fallback();
+  });
+  await page.goto('/fleet');
+  await page.getByRole('link', { name: 'LND lab', exact: true }).click();
+  await expect(page.getByTestId('page-cursor')).toBeVisible();
+  await expect(page.getByText('This node is not configured', { exact: true })).toHaveCount(0);
+  node.release();
+  await expect(page.getByRole('heading', { name: 'LND lab', exact: true })).toBeVisible();
+  await expect(page.getByTestId('page-cursor')).toHaveCount(0);
+});
 
 test('initial page data keeps the destination header and shell above a decorative cursor', async ({ page }) => {
   await installSyntheticApi(page);

@@ -39,8 +39,6 @@ interface PageHeaderProps {
 }
 
 export function PageHeader({ title, actions, level = 2 }: PageHeaderProps) {
-  const target = useContext(PageHeaderActionsContext);
-  if (target !== undefined) return target && actions ? createPortal(actions, target) : null;
   return (
     <Header>
       <Title as={level === 1 ? 'h1' : 'h2'}>{title}</Title>
@@ -51,4 +49,9 @@ export function PageHeader({ title, actions, level = 2 }: PageHeaderProps) {
       )}
     </Header>
   );
+}
+
+export function PageHeaderActions({ children }: { children: ReactNode }) {
+  const target = useContext(PageHeaderActionsContext);
+  return target ? createPortal(children, target) : null;
 }

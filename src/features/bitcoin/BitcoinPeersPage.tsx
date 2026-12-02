@@ -6,7 +6,6 @@ import type { components } from '../../api/generated/schema';
 import { ButtonLink } from '../../components/ButtonLink';
 import { DetailList } from '../../components/DetailList';
 import { InspectorLayout } from '../../components/InspectorLayout';
-import { PageHeader } from '../../components/PageHeader';
 import { usePageQueryPending } from '../../components/page-pending-context';
 import { PagedList } from '../../components/PagedList';
 import { ROW_PRIMARY_LINK } from '../../components/row-link';
@@ -63,7 +62,6 @@ export function BitcoinPeersPage() {
   return (
     <Flex direction="column" gap="md">
       <InspectorLayout
-        header={<PageHeader title="Peers" />}
         inspectorLabel="Selected Bitcoin peer"
         list={
           <PagedList

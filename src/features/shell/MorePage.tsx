@@ -3,7 +3,6 @@ import { useQuery } from '@tanstack/react-query';
 import type { Session } from '../../api/types';
 import { DetailList } from '../../components/DetailList';
 import { ErrorNotice } from '../../components/ErrorNotice';
-import { PageHeader } from '../../components/PageHeader';
 import { Section } from '../../components/Section';
 import { LiveUtcTime, UtcTime } from '../../components/UtcTime';
 import { APP_VERSION } from '../../config';
@@ -55,7 +54,6 @@ function SessionFacts() {
 export function MorePage() {
   return (
     <Flex direction="column" gap="lg">
-      <PageHeader title="More" level={1} />
       <Section title="Theme">
         <ThemeChoice />
       </Section>

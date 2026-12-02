@@ -8,7 +8,7 @@ import type { Invoice } from '../../api/types';
 import { ButtonLink } from '../../components/ButtonLink';
 import { FilterSelect } from '../../components/FilterSelect';
 import { InspectorLayout } from '../../components/InspectorLayout';
-import { PageHeader } from '../../components/PageHeader';
+import { PageHeaderActions } from '../../components/PageHeader';
 import { usePageQueryPending } from '../../components/page-pending-context';
 import { PagedList } from '../../components/PagedList';
 import type { ResourceColumn } from '../../components/ResourceList';
@@ -114,16 +114,13 @@ export function InvoicesPage() {
     <Flex direction="column" gap="md">
       <InspectorLayout
         header={
-          <PageHeader
-            title="Invoices"
-            actions={
-              <CapabilityAction node={node} capability="create_invoice">
-                <MoneyActionButton action="create_invoice" size={size} tone="accent" variant="solid">
-                  Create invoice
-                </MoneyActionButton>
-              </CapabilityAction>
-            }
-          />
+          <PageHeaderActions>
+            <CapabilityAction node={node} capability="create_invoice">
+              <MoneyActionButton action="create_invoice" size={size} tone="accent" variant="solid">
+                Create invoice
+              </MoneyActionButton>
+            </CapabilityAction>
+          </PageHeaderActions>
         }
         list={list}
         inspectorLabel="Selected invoice"

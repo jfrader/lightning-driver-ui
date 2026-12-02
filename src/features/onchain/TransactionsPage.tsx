@@ -6,7 +6,7 @@ import { transactionsQueryOptions } from '../../api/node-queries';
 import type { Transaction } from '../../api/types';
 import { ButtonLink } from '../../components/ButtonLink';
 import { InspectorLayout } from '../../components/InspectorLayout';
-import { PageHeader } from '../../components/PageHeader';
+import { PageHeaderActions } from '../../components/PageHeader';
 import { usePageQueryPending } from '../../components/page-pending-context';
 import { PagedList } from '../../components/PagedList';
 import type { ResourceColumn } from '../../components/ResourceList';
@@ -118,23 +118,18 @@ export function TransactionsPage() {
     <Flex direction="column" gap="md">
       <InspectorLayout
         header={
-          <PageHeader
-            title="On-chain"
-            actions={
-              <>
-                <CapabilityAction node={node} capability="new_address">
-                  <MoneyActionButton action="new_address" size={size} variant="outline">
-                    New address
-                  </MoneyActionButton>
-                </CapabilityAction>
-                <CapabilityAction node={node} capability="send_onchain">
-                  <MoneyActionButton action="send_onchain" size={size} tone="accent" variant="solid">
-                    Send on-chain
-                  </MoneyActionButton>
-                </CapabilityAction>
-              </>
-            }
-          />
+          <PageHeaderActions>
+            <CapabilityAction node={node} capability="new_address">
+              <MoneyActionButton action="new_address" size={size} variant="outline">
+                New address
+              </MoneyActionButton>
+            </CapabilityAction>
+            <CapabilityAction node={node} capability="send_onchain">
+              <MoneyActionButton action="send_onchain" size={size} tone="accent" variant="solid">
+                Send on-chain
+              </MoneyActionButton>
+            </CapabilityAction>
+          </PageHeaderActions>
         }
         list={list}
         inspectorLabel="Selected transaction"

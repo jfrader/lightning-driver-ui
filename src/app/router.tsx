@@ -12,7 +12,7 @@ import {
 } from '@tanstack/react-router';
 import { isSessionLoss } from '../api/errors';
 import { nodeQueryOptions } from '../api/node-queries';
-import { PAGE_BODY_FADE_MS } from '../config';
+import { PAGE_ROUTE_PENDING_MIN_MS } from '../config';
 import type { ChannelState, InvoiceState, OperationKind, OperationListState, PaymentState } from '../api/types';
 import { RouteError } from '../components/RouteError';
 import { RoutePending } from '../components/RoutePending';
@@ -127,6 +127,7 @@ const authedRoute = createRoute({
 const landingRoute = createRoute({
   getParentRoute: () => authedRoute,
   path: '/',
+  pendingMinMs: PAGE_ROUTE_PENDING_MIN_MS,
   validateSearch: pagedSearch,
   beforeLoad: async ({ context }) => {
     const nodeId = readRememberedNodeId();
@@ -144,6 +145,7 @@ const landingRoute = createRoute({
 const fleetRoute = createRoute({
   getParentRoute: () => authedRoute,
   path: '/fleet',
+  pendingMinMs: PAGE_ROUTE_PENDING_MIN_MS,
   validateSearch: pagedSearch,
   loader: ({ context }) => loadRememberedNode(context.queryClient),
   component: FleetPage,
@@ -152,6 +154,7 @@ const fleetRoute = createRoute({
 const moreRoute = createRoute({
   getParentRoute: () => authedRoute,
   path: '/more',
+  pendingMinMs: PAGE_ROUTE_PENDING_MIN_MS,
   loader: ({ context }) => loadRememberedNode(context.queryClient),
   component: MorePage,
 });
@@ -167,6 +170,7 @@ async function loadRememberedNode(queryClient: QueryClient) {
 const nodeRoute = createRoute({
   getParentRoute: () => authedRoute,
   path: '/nodes/$nodeId',
+  pendingMinMs: PAGE_ROUTE_PENDING_MIN_MS,
   validateSearch: moneySearch,
   beforeLoad: ({ params }) => {
     if (!isNodeId(params.nodeId)) throw notFound();
@@ -183,14 +187,15 @@ const nodeRoute = createRoute({
 const configuredNodeRoute = createRoute({
   getParentRoute: () => nodeRoute,
   id: '_configured',
+  pendingMinMs: PAGE_ROUTE_PENDING_MIN_MS,
   loader: async ({ context, params }) => {
     if (!(await context.queryClient.ensureQueryData(nodeQueryOptions(params.nodeId)))) throw notFound();
   },
   notFoundComponent: NodeNotFound,
 });
 
-const node = <TPath extends string>(path: TPath) => ({ getParentRoute: () => configuredNodeRoute, path });
-const history = <TPath extends string>(path: TPath) => ({ getParentRoute: () => nodeRoute, path });
+const node = <TPath extends string>(path: TPath) => ({ getParentRoute: () => configuredNodeRoute, path, pendingMinMs: PAGE_ROUTE_PENDING_MIN_MS });
+const history = <TPath extends string>(path: TPath) => ({ getParentRoute: () => nodeRoute, path, pendingMinMs: PAGE_ROUTE_PENDING_MIN_MS });
 
 function operationList(Page: RouteComponent) {
   return Object.assign(() => <OperationListLayout><Page /></OperationListLayout>, { preload: Page.preload });
@@ -336,8 +341,6 @@ export function createAppRouter(queryClient: QueryClient, history?: RouterHistor
     defaultPreloadStaleTime: 0,
     // The shell's body boundary owns page motion, not a retained root snapshot.
     defaultViewTransition: false,
-    defaultPendingMs: PAGE_BODY_FADE_MS,
-    defaultPendingMinMs: 0,
     defaultErrorComponent: RouteError,
     defaultPendingComponent: RoutePending,
     scrollRestoration: true,

@@ -7,7 +7,7 @@ import { peersQueryOptions } from '../../api/node-queries';
 import type { Peer } from '../../api/types';
 import { ButtonLink } from '../../components/ButtonLink';
 import { InspectorLayout } from '../../components/InspectorLayout';
-import { PageHeader } from '../../components/PageHeader';
+import { PageHeaderActions } from '../../components/PageHeader';
 import { usePageQueryPending } from '../../components/page-pending-context';
 import { PagedList } from '../../components/PagedList';
 import type { ResourceColumn } from '../../components/ResourceList';
@@ -109,16 +109,13 @@ function LightningPeersPage() {
     <Flex direction="column" gap="md">
       <InspectorLayout
         header={
-          <PageHeader
-            title="Peers"
-            actions={
-              <CapabilityAction node={node} capability="connect_peer">
-                <ButtonLink to="/nodes/$nodeId/peers/new" params={{ nodeId: node.id }} search={search} size={size} tone="accent" variant="solid">
-                  Connect peer
-                </ButtonLink>
-              </CapabilityAction>
-            }
-          />
+          <PageHeaderActions>
+            <CapabilityAction node={node} capability="connect_peer">
+              <ButtonLink to="/nodes/$nodeId/peers/new" params={{ nodeId: node.id }} search={search} size={size} tone="accent" variant="solid">
+                Connect peer
+              </ButtonLink>
+            </CapabilityAction>
+          </PageHeaderActions>
         }
         list={list}
         inspectorLabel="Selected peer"

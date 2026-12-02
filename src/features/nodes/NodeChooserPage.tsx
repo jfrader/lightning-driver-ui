@@ -1,7 +1,6 @@
 import { Flex } from '@jfrader/ui';
 import { lazy, Suspense } from 'react';
 import { getRouteApi } from '@tanstack/react-router';
-import { PageHeader } from '../../components/PageHeader';
 import { LoadingState } from '../../components/LoadingState';
 
 const FleetList = lazy(() => import('./FleetList').then((module) => ({ default: module.FleetList })));
@@ -14,7 +13,6 @@ export function NodeChooserPage() {
   const navigate = route.useNavigate();
   return (
     <Flex direction="column" gap="md">
-      <PageHeader title="Choose a node" level={1} />
       <Suspense fallback={<LoadingState label="Loading nodes" />}>
         <FleetList cursor={cursor} onPage={(next) => void navigate({ search: { cursor: next } })} />
       </Suspense>

@@ -6,7 +6,6 @@ import { DetailList } from '../../components/DetailList';
 import { ErrorNotice } from '../../components/ErrorNotice';
 import { Freshness } from '../../components/Freshness';
 import { LoadingState } from '../../components/LoadingState';
-import { PageHeader } from '../../components/PageHeader';
 import { usePageQueryPending } from '../../components/page-pending-context';
 import { Section } from '../../components/Section';
 import { useCurrentNode } from '../nodes/use-current-node';
@@ -20,7 +19,6 @@ export function WatchtowerServerPage() {
   const info = query.data;
   return (
     <Flex direction="column" gap="lg">
-      <PageHeader title="Watchtower server" />
       <Section title="Identity">
         <DetailList
           items={[

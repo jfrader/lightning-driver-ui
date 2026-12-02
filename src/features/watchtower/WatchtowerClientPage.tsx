@@ -12,7 +12,6 @@ import { ErrorNotice } from '../../components/ErrorNotice';
 import { Freshness } from '../../components/Freshness';
 import { InspectorLayout } from '../../components/InspectorLayout';
 import { LoadingState } from '../../components/LoadingState';
-import { PageHeader } from '../../components/PageHeader';
 import { usePageQueryPending } from '../../components/page-pending-context';
 import { PagedList } from '../../components/PagedList';
 import { ROW_PRIMARY_LINK } from '../../components/row-link';
@@ -144,7 +143,6 @@ export function WatchtowerClientPage() {
   usePageQueryPending(query, node.id);
   return (
     <Flex direction="column" gap="lg">
-      <PageHeader title="Watchtower client" />
       {query.isPending ? (
         <LoadingState label="Loading watchtower client" />
       ) : query.isError ? (

@@ -4,7 +4,6 @@ import { getRouteApi } from '@tanstack/react-router';
 import { useOperationList } from './use-operation-list';
 import type { Operation } from '../../api/types';
 import { FilterSelect } from '../../components/FilterSelect';
-import { PageHeader } from '../../components/PageHeader';
 import { usePageQueryPending } from '../../components/page-pending-context';
 import { PagedList } from '../../components/PagedList';
 import type { ResourceColumn } from '../../components/ResourceList';
@@ -84,7 +83,6 @@ export function OperationsPage() {
   usePageQueryPending(operations, nodeId);
   return (
     <Flex direction="column" gap="md">
-      <PageHeader title="Operations" />
       <Flex wrap gap="sm">
         <FilterSelect
           label="State"
