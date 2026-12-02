@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title>Lightning Driver · Four typefaces</title>
+  <style>
+    :root { color-scheme: dark; --bg:#0e0d0b; --surface:#1a1915; --text:#efebe3; --muted:#aba497; --border:#454037; --accent:#f0b45a; }
+    :root[data-theme="light"] { color-scheme:light; --bg:#f7f5f1; --surface:#fffdf9; --text:#1b1712; --muted:#5b5345; --border:#b3a997; --accent:#874e00; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:var(--bg); color:var(--text); font:14px/1.5 system-ui,sans-serif; }
+    .toolbar { padding:20px 24px; border-bottom:1px solid var(--border); background:var(--surface); }
+    h1 { margin:0; font-size:24px; letter-spacing:-.02em; }
+    .eyebrow { color:var(--accent); font-size:11px; font-weight:700; letter-spacing:.1em; text-transform:uppercase; }
+    .toolbar p { margin:4px 0 18px; color:var(--muted); }
+    .controls, .jumps { display:flex; align-items:end; flex-wrap:wrap; gap:12px; }
+    .controls label { display:flex; flex-direction:column; gap:4px; font-weight:600; }
+    select { min-height:44px; max-width:100%; padding:8px 30px 8px 12px; color:var(--text); background:var(--bg); border:1px solid var(--border); border-radius:4px; font:inherit; }
+    a { color:var(--accent); text-underline-offset:4px; }
+    .jumps { margin-top:16px; gap:8px 24px; }
+    .jumps a { display:inline-flex; min-height:44px; align-items:center; }
+    :focus-visible { outline:2px solid var(--accent); outline-offset:4px; }
+    main { padding:24px; }
+    .candidate { margin:0 0 40px; scroll-margin-top:16px; }
+    .candidate-heading { display:flex; flex-wrap:wrap; align-items:baseline; gap:8px 20px; margin-bottom:12px; }
+    h2 { margin:0; font-size:22px; }
+    .font-status, .frame-note { color:var(--muted); font-size:12px; }
+    .font-status[data-status="failed"] { color:#f5825a; }
+    .frame-note { margin-left:auto; }
+    .canvas-scroll { overflow:auto; border:1px solid var(--border); background:var(--bg); width:100%; }
+    iframe { display:block; border:0; width:1440px; height:1000px; background:var(--bg); }
+    footer { padding:0 24px 24px; color:var(--muted); }
+    @media(max-width:600px) { .toolbar, main { padding:16px; } .controls label { flex:1 1 130px; } h1 { font-size:22px; } }
+  </style>
+</head>
+<body>
+  <header class="toolbar">
+    <div class="eyebrow">Lightning Driver / Typography study</div>
+    <h1>Four typefaces. One workbench.</h1>
+    <p>Synthetic, inert screens · Geist Mono for every exact value · No application settings are changed.</p>
+    <div class="controls">
+      <label>Screen<select id="screen"><option value="overview">Overview</option><option value="channels">Channels + inspector</option><option value="payment">Payment review</option><option value="samples">Form + palette + states</option></select></label>
+      <label>Theme<select id="theme"><option value="dark">Dark</option><option value="light">Light</option></select></label>
+      <label>Viewport<select id="viewport"><option value="desktop">Desktop · 1440 px</option><option value="phone">Phone · 390 px</option><option value="stress">Stress · 320 px</option><option value="text">200% text · 390 px</option><option value="text-desktop">200% text · 1440 px</option></select></label>
+      <label>Locale<select id="locale"><option value="en-US">en-US</option><option value="de-DE">de-DE</option></select></label>
+    </div>
+    <nav class="jumps" aria-label="Typeface candidates"><a href="#geist">01 Geist</a><a href="#inter">02 Inter</a><a href="#instrument-sans">03 Instrument Sans</a><a href="#ibm-plex-sans">04 IBM Plex Sans</a></nav>
+  </header>
+  <main id="candidates"></main>
+  <footer>Choose a family by naming it in the review conversation. CDN fonts are used only in this standalone specimen.</footer>
+  <script>
+    'use strict';
+    const CANDIDATES = [
+      { id:'geist', family:'Geist' },
+      { id:'inter', family:'Inter' },
+      { id:'instrument-sans', family:'Instrument Sans' },
+      { id:'ibm-plex-sans', family:'IBM Plex Sans' },
+    ];
+    const FONT_VERSION = '5.3.0';
+    const WEIGHTS = [400, 500, 600, 700];
+    const FONT_SAMPLE = 'Lightning Driver ÄÖÜäöüß 0123456789';
+    const VIEWPORTS = { desktop:1440, phone:390, stress:320, text:390, 'text-desktop':1440 };
+    const FIXTURE = {
+      node:'LND lab · Frankfurt settlement & treasury relay',
+      peer:'03' + '4'.repeat(64),
+      publicKey:'02' + '1'.repeat(64),
+      outpoint:'c'.repeat(64) + ':0',
+      hash:'a19e08f7'.repeat(8),
+      timestamp:'2026-10-21T12:00:00Z',
+      expires:'2026-10-21T12:05:00Z',
+      maximum:'9007199254740.993',
+    };
+    const PALETTES = {
+      dark:{ bg:'#0e0d0b',soft:'#12110e',surface:'#151411',raised:'#1a1915',border:'#2d2a25',control:'#6b6457',text:'#efebe3',muted:'#aba497',subtle:'#958e81',accent:'#e8a33a',accentText:'#f0b45a',accentContrast:'#1a1104',accentSoft:'rgb(232 163 58 / .13)',success:'#7cc489',info:'#9cb6ee',danger:'#ff7480',remote:'#958e81',unaccounted:'#625c50' },
+      light:{ bg:'#f7f5f1',soft:'#f1eee8',surface:'#fffdf9',raised:'#ffffff',border:'#dbd4c7',control:'#837967',text:'#1b1712',muted:'#5b5345',subtle:'#675f51',accent:'#975700',accentText:'#874e00',accentContrast:'#ffffff',accentSoft:'rgb(151 87 0 / .1)',success:'#2d7a48',info:'#3a5fae',danger:'#ab1e2c',remote:'#8d8475',unaccounted:'#c5bba9' },
+    };
+    const controls = Object.fromEntries(['screen','theme','viewport','locale'].map(id => [id,document.getElementById(id)]));
+    const escapeHTML = value => String(value).replace(/[&<>"']/g, character => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[character]));
+    const mono = value => `<span class="mono">${escapeHTML(value)}</span>`;
+    const button = (label, primary = false, disabled = false) => `<button type="button" class="${primary ? 'primary' : ''}"${disabled ? ' disabled' : ''}>${label}</button>`;
+    const state = (label, tone = '') => `<span class="state ${tone}">${escapeHTML(label)}</span>`;
+    const section = title => `<h3 class="section-title">${title}</h3>`;
+    const missing = (text = 'Not reported') => `<em class="muted">${text}</em>`;
+    const bar = (local = 50, remote = 50) => `<div class="share" aria-label="Local ${local}%, remote ${remote}%, in neither balance ${100-local-remote}%"><span style="width:${local}%"></span><span style="width:${remote}%"></span><span style="width:${100-local-remote}%"></span></div>`;
+    const field = (label, value, numeric = false) => `<div class="detail${numeric ? ' numeric' : ''}"><dt>${label}</dt><dd>${value}</dd></div>`;
+
+    function formatters(locale) {
+      const amount = new Intl.NumberFormat(locale, { maximumFractionDigits:3 });
+      const exactDate = new Intl.DateTimeFormat(locale, { timeZone:'UTC', year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23' });
+      return {
+        // Intl accepts decimal strings without converting the wire value to a floating-point number.
+        sat:value => mono(`${amount.format(value)} sat`),
+        number:value => mono(amount.format(value)),
+        time:value => mono(`${exactDate.format(new Date(value))} UTC`),
+      };
+    }
+
+    function policy(f) {
+      return `${section('Policy')}<dl>${field('Access','Writable')}${field('Payment amount limit',`${f.sat('0.001')} to<br>${f.sat(FIXTURE.maximum)}`)}${field('Highest allowed fee cap',f.sat('100'),true)}${field('Confirmation','Passkey for every payment')}${field('Channel spendable',missing())}</dl>`;
+    }
+
+    function overview(f) {
+      const balances = (title, labels, values, local, remote, shareLabel) => `<div class="balance"><h4>${title}</h4><dl>${field(labels[0],f.sat(values[0]),true)}${field(labels[1],f.sat(values[1]),true)}${field('Spendable',missing(),true)}</dl>${bar(local,remote)}<p class="small muted">${shareLabel}</p></div>`;
+      return `<div class="work-layout"><div class="work-main">${section('Balances')}<div class="balances">${balances('On-chain',['Confirmed','Unconfirmed'],['2000000','10000'],99.5,.5,'Confirmed 99.5% · Unconfirmed 0.5%')}${balances('Lightning channels',['Local balance','Remote balance'],['500000.123','499999.877'],50,50,'Local balance 50.0% · Remote balance 50.0%')}</div><p class="muted">Observed 1 minute ago</p><div class="actions">${button('Pay invoice',true)}${button('Receive')}${button('New address')}${button('Send on-chain')}${button('Open channel')}</div>${section('Recent payments')}<div class="table-scroll" tabindex="0" role="region" aria-label="Recent payments table"><table><thead><tr><th>Time (UTC)</th><th>State</th><th class="num">Amount</th><th class="num">Fee</th><th class="num">Fee / amount</th><th>Destination</th></tr></thead><tbody><tr><td class="accent">${f.time(FIXTURE.timestamp)}</td><td>${state('Succeeded')}</td><td class="num">${f.sat('2500')}</td><td class="num">${f.sat('0.123')}</td><td class="num">${mono(new Intl.NumberFormat(controls.locale.value,{style:'percent',maximumFractionDigits:4}).format('0.0000492'))}</td><td>${mono('03444444…444444')}</td></tr><tr><td>${f.time('2026-10-21T11:52:04Z')}</td><td>${state('Pending','info')}</td><td class="num">${f.sat('1000000.001')}</td><td class="num">${missing()}</td><td class="num">${missing()}</td><td>${mono('02a19e08…f7c011')}</td></tr></tbody></table></div></div><aside>${section('Node')}<dl>${field('Alias',FIXTURE.node)}${field('Node ID',mono('lnd-lab-frankfurt'))}${field('Backend','LND gRPC')}${field('Chain','Synced')}${field('Graph','Synced')}${field('Block height',mono('250'))}${field('Version',mono('0.19.3-beta'))}${field('Public key',mono(FIXTURE.publicKey))}${field('Observed',f.time(FIXTURE.timestamp))}</dl>${policy(f)}</aside></div>`;
+    }
+
+    function channels(f) {
+      const rows = [
+        { id:'cccccccc…:0',status:'Active · private',local:'500000.123',remote:'499999.877',shares:[50,50] },
+        { id:'channel-…pending',status:'Opening',tone:'info' },
+        { id:'812x1x0',status:'Active',local:'300000',remote:'600000',shares:[30,60] },
+        { id:'813x2x0',status:'Active · unreported' },
+      ];
+      const liquidity = row => row.shares ? `${bar(...row.shares)}<div class="liquidity-values">${f.sat(row.local)}<span class="muted">${f.sat(row.remote)}</span></div>` : missing('Balances not reported');
+      const desktop = `<div class="table-scroll desktop-table" tabindex="0" role="region" aria-label="Channels table"><table><thead><tr><th>Channel</th><th>Peer</th><th>State</th><th>Local / remote</th><th class="num">Capacity</th></tr></thead><tbody>${rows.map(row => `<tr><td class="accent">${mono(row.id)}</td><td class="muted">${mono('03444444…444444')}</td><td>${state(row.status,row.tone)}</td><td class="liquidity">${liquidity(row)}</td><td class="num">${f.sat('1000000')}</td></tr>`).join('')}</tbody></table></div>`;
+      const phone = `<div class="channel-rows">${rows.map(row => `<article class="channel-row"><div class="row-head"><span class="accent">${mono(row.id)}</span>${state(row.status,row.tone)}</div>${liquidity(row)}<div class="row-foot"><span class="muted">${mono('03444444…444444')}</span><span class="muted">Capacity ${f.sat('1000000')}</span></div></article>`).join('')}</div>`;
+      return `<div class="work-layout"><div class="work-main"><div class="page-heading"><h2>Channels</h2>${button('Open channel…')}</div><label class="filter">State<select tabindex="-1"><option>All</option></select></label><p class="legend small"><span><i></i>Local</span><span><i></i>Remote</span><span><i></i>In neither balance</span></p>${desktop}${phone}<p class="muted">Observed 1 minute ago</p></div><aside>${section('Channel cccccccc…:0')}${bar()}<dl>${field('Capacity',f.sat('1000000'),true)}${field('Local',f.sat('500000.123'),true)}${field('Remote',f.sat('499999.877'),true)}${field('In neither balance',f.sat('0'),true)}${field('Spendable',missing(),true)}</dl><dl>${field('State',state('Active'))}${field('Visibility','Private')}${field('Short channel ID',missing())}${field('Channel ID',mono('channel-synthetic-1'))}${field('Peer',mono(FIXTURE.peer))}${field('Funding outpoint',mono(FIXTURE.outpoint))}${field('Node state',mono('CHANNELD_NORMAL'))}</dl>${button('Close channel…')}<div class="unaccounted">${section('Unaccounted capacity · 812x1x0')}${bar(30,60)}<dl>${field('In neither balance',f.sat('100000'),true)}</dl></div></aside></div>`;
+    }
+
+    function payment(f) {
+      return `<p class="muted">‹ Payments</p><div class="page-heading"><h2>Review payment</h2><span class="badge">Not sent</span><span class="muted">expires ${f.time(FIXTURE.expires)}</span></div><div class="work-layout review"><div class="work-main"><div class="payment-card"><p class="muted">Pay Lightning invoice</p><div class="hero-amount">${f.sat('2500')}</div><dl>${field('Routing fee <span class="cap">Hard cap</span>',`at most ${f.sat('1')}<br><span class="small muted">at most ${mono(new Intl.NumberFormat(controls.locale.value,{style:'percent',maximumFractionDigits:2}).format('0.0004'))} of amount</span>`,true)}${field('<strong>Total</strong>',`at most <strong>${f.sat('2501')}</strong>`,true)}</dl><dl>${field('Recipient node',mono(FIXTURE.peer))}${field('Description','Synthetic payment · treasury settlement for the Frankfurt relay')}${field('From',`<strong>${FIXTURE.node}</strong> <span class="badge">Regtest</span><br>${mono('lnd-lab-frankfurt')}`)}</dl></div><div class="actions">${button('Pay with passkey',true)}${button('Discard review')}</div><details open><summary>Technical details</summary><dl>${field('Payment hash',mono(FIXTURE.hash))}${field('Node public key',mono(FIXTURE.publicKey))}${field('Operation ID',mono('op_synthetic_01JAR7C6FZ8M0Q2N4V6X'))}${field('Review digest',mono('08f7a19e'.repeat(8)))}${field('Policy revision',mono('policy-17'))}${field('Review expires',f.time(FIXTURE.expires))}</dl></details></div><aside>${policy(f)}</aside></div>`;
+    }
+
+    function samples(f) {
+      return `<div class="page-heading"><h2>Payment form & command palette</h2></div><div class="work-layout"><div class="work-main"><div class="sample-panel">${section('Pay invoice')}<label>Lightning invoice<textarea rows="3" tabindex="-1" aria-invalid="true" aria-describedby="invoice-error">lnbc1synthetic0OIl1reviewonly</textarea></label><p id="invoice-error" class="error">Enter a valid Lightning invoice.</p><label>Routing fee cap (sat)<input class="mono" tabindex="-1" value="${escapeHTML(new Intl.NumberFormat(controls.locale.value,{maximumFractionDigits:3}).format('0.123'))}"></label><p class="muted small">Maximum ${f.sat('100')}</p><div class="actions">${button('Review payment',true,true)}${button('Cancel')}</div></div><div class="sample-panel">${section('Display extremes')}<dl>${field('Largest payment amount',f.sat(FIXTURE.maximum))}${field('Smallest amount',f.sat('0.001'))}${field('Fractional routing fee',f.sat('0.123'))}${field('Exact observed time',f.time(FIXTURE.timestamp))}${field('Glyphs',`UI: O0 Il1 · ÄÖÜ äöü ß<br>${mono('0O 1Il 0123456789 != -> ===')}`)}</dl></div><div class="sample-panel">${section('Read states')}<p class="muted">Loading payments…</p><p>No payments yet.</p><p>${missing('Balance unavailable')}</p><p class="error">Payments could not be loaded. Try again.</p><div class="actions">${state('Succeeded')}${state('Opening','info')}${state('Failed','error')}<span class="badge">Read only</span></div>${button('Next page',false,true)}</div></div><aside class="palette-panel">${section('Go to')}<div class="palette-input">Search pages and actions… <kbd>Esc</kbd></div><p class="small muted">NODE · ${FIXTURE.node}</p><div class="palette-result selected"><strong>Channels</strong><span class="muted">Network</span><kbd>↵</kbd></div><div class="palette-result"><strong>Pay Lightning invoice</strong><span class="muted">Wallet · Payments</span></div><div class="palette-result"><strong>Open channel</strong><span class="muted">Network · Channels</span></div><div class="palette-result"><strong>Operations</strong><span class="muted">Reviews & receipts</span></div><p class="small muted">↑ ↓ Navigate · Enter Open · Esc Close</p>${section('No results')}<p class="muted">No pages or actions match “settlement”.</p></aside></div>`;
+    }
+
+    const screenStyles = `
+      * { box-sizing:border-box; }
+      html { background:var(--bg); color:var(--text); }
+      body { margin:0; font:14px/1.5 var(--sans); font-synthesis:none; }
+      h2 { margin:0; font-size:22px; line-height:1.35; font-weight:700; }
+      h4 { margin:0 0 12px; font-size:14px; font-weight:500; color:var(--muted); }
+      p { margin:0 0 12px; }
+      button,input,textarea,select { font:inherit; line-height:1.4; color:inherit; }
+      button,select,input,textarea { border:1px solid var(--control); background:var(--raised); border-radius:4px; padding:6px 12px; min-height:32px; }
+      button { cursor:default; }
+      button.primary { background:var(--accent); border-color:var(--accent); color:var(--accentContrast); font-weight:500; }
+      button:disabled { opacity:.5; }
+      input,textarea { display:block; width:100%; margin:6px 0 12px; padding:10px 12px; }
+      label { display:block; }
+      .mono,kbd { font-family:'Geist Mono',ui-monospace,'SF Mono','Cascadia Mono','JetBrains Mono',Menlo,Consolas,'Liberation Mono',monospace; font-variant-numeric:tabular-nums; font-feature-settings:'liga' 0,'calt' 0; font-variant-ligatures:none; overflow-wrap:anywhere; }
+      .muted { color:var(--muted); } .accent { color:var(--accentText); text-decoration:underline; text-underline-offset:4px; } .small { font-size:12px; } .error { color:var(--danger); }
+      .app { min-height:1000px; display:flex; }
+      .rail { width:240px; flex:none; background:var(--soft); border-right:1px solid var(--border); display:flex; flex-direction:column; }
+      .chooser { padding:12px; border-bottom:1px solid var(--border); }
+      .chooser-content { border:1px solid var(--control); border-radius:4px; padding:10px 12px; display:flex; align-items:start; gap:8px; font-size:16px; background:var(--raised); }
+      .chooser-content .dot { margin-top:8px; } .chooser-content .chevron { margin-left:auto; }
+      .dot { display:inline-block; width:8px; height:8px; flex:none; border-radius:50%; background:var(--success); }
+      .rail-nav { padding:12px 8px; } .nav-item { padding:6px 12px; margin-bottom:4px; color:var(--muted); }
+      .nav-item.current { background:var(--accentSoft); color:var(--accentText); border-radius:3px; }
+      .nav-group { padding:12px 12px 6px; color:var(--muted); font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+      .rail-bottom { margin-top:auto; padding:12px; border-top:1px solid var(--border); color:var(--muted); }
+      .rail-bottom p:last-child { margin:0; }
+      .app-body { flex:1; min-width:0; }
+      .status-strip { min-height:52px; border-bottom:1px solid var(--border); padding:8px 32px; display:flex; align-items:center; flex-wrap:wrap; gap:8px 16px; font-size:12px; }
+      .status-strip .strip-action { margin-left:auto; } .status-strip .mono { font-size:12px; }
+      .mobile-header,.siblings,.bottom-nav { display:none; }
+      .page { padding:26px 32px 32px; }
+      .node-heading { display:flex; flex-wrap:wrap; align-items:baseline; gap:8px 12px; margin-bottom:16px; }
+      .badge { display:inline-block; color:var(--muted); background:var(--raised); border-radius:3px; padding:1px 7px; font-size:12px; }
+      .work-layout { display:flex; gap:40px; align-items:start; } .work-main { flex:1; min-width:0; }
+      aside { width:320px; flex:none; border-left:1px solid var(--border); padding-left:32px; min-width:0; }
+      .section-title { display:flex; align-items:center; gap:12px; font-size:12px; line-height:1.5; letter-spacing:.08em; text-transform:uppercase; font-weight:700; margin:8px 0 24px; color:var(--muted); }
+      .section-title:after { content:''; flex:1; border-top:1px solid var(--border); }
+      dl { margin:0 0 32px; } .detail { padding:8px 0; border-bottom:1px solid var(--border); min-width:0; }
+      dt { color:var(--muted); font-size:14px; margin-bottom:3px; } dd { margin:0; overflow-wrap:anywhere; font-size:16px; }
+      .numeric dd { text-align:right; } .numeric { display:flex; flex-wrap:wrap; justify-content:space-between; gap:4px 12px; } .numeric dt { margin:0; } .numeric dd { margin-left:auto; }
+      .balances { display:flex; gap:32px; } .balance { flex:1; min-width:0; } .balance dl { margin-bottom:16px; }
+      .balance .detail:first-child dd { font-size:22px; font-weight:500; } .balance dd { font-size:14px; }
+      .share { height:8px; border:1px solid var(--control); display:flex; width:100%; margin-bottom:4px; } .share span { background:var(--accent); } .share span+span { background:var(--remote); border-left:1px solid var(--bg); } .share span+span+span { background:var(--unaccounted); }
+      .actions { display:flex; flex-wrap:wrap; align-items:center; gap:12px; margin:28px 0 36px; }
+      .table-scroll { overflow:auto; border:1px solid var(--border); border-radius:3px; }
+      table { border-collapse:collapse; width:100%; font-size:14px; } th { background:var(--raised); font-weight:500; } td { background:var(--surface); } th,td { text-align:left; padding:6px 12px; border-bottom:1px solid var(--border); vertical-align:middle; } td { font-size:13px; } .num { text-align:right; } td .mono { white-space:nowrap; } td .muted { font-size:12px; }
+      .state { color:var(--muted); display:inline-flex; align-items:baseline; gap:7px; } .state:before { content:''; display:inline-block; width:8px; height:8px; background:currentColor; flex:none; } .state.info { color:var(--info); }
+      .page-heading { display:flex; flex-wrap:wrap; align-items:center; gap:12px; margin-bottom:16px; } .page-heading>button { margin-left:auto; }
+      .filter { width:180px; margin-bottom:16px; } .filter select { display:block; width:100%; margin-top:4px; }
+      .legend { display:flex; flex-wrap:wrap; gap:16px; margin-bottom:16px; color:var(--muted); } .legend span { display:inline-flex; gap:7px; align-items:center; } .legend i { width:10px; height:10px; background:var(--accent); } .legend span:nth-child(2) i { background:var(--remote); } .legend span:nth-child(3) i { background:var(--unaccounted); }
+      .liquidity { min-width:180px; } .liquidity-values { display:flex; flex-direction:column; font-size:12px; } .channel-rows { display:none; }
+      .unaccounted { margin-top:36px; }
+      .review aside { width:320px; } .payment-card { padding:24px; border:1px solid var(--border); border-radius:4px; background:var(--surface); } .payment-card dl:last-child { margin-bottom:0; }
+      .hero-amount { font-size:36px; font-weight:500; line-height:1.25; margin:4px 0 24px; } .cap { color:var(--accentText); font-size:12px; text-transform:uppercase; margin-left:6px; }
+      details { border-top:1px solid var(--border); border-bottom:1px solid var(--border); } summary { padding:12px 16px; } details dl { padding:0 16px; } details dd { font-size:13px; }
+      .sample-panel { padding:20px 24px; border:1px solid var(--border); background:var(--surface); margin-bottom:24px; border-radius:4px; } .sample-panel .actions { margin:20px 0 0; }
+      .palette-input { border:1px solid var(--control); border-radius:4px; padding:12px; margin-bottom:16px; display:flex; flex-wrap:wrap; justify-content:space-between; gap:12px; color:var(--muted); }
+      kbd { font-size:12px; padding:1px 5px; background:var(--raised); border-radius:2px; }
+      .palette-result { display:flex; flex-direction:column; gap:3px; padding:12px; border-bottom:1px solid var(--border); position:relative; } .palette-result.selected { background:var(--accentSoft); } .palette-result kbd { position:absolute; right:12px; top:12px; } .palette-result strong { font-weight:500; padding-right:24px; }
+      @media(max-width:1100px) { .balances { flex-direction:column; } aside { width:280px; padding-left:24px; } .work-layout { gap:24px; } }
+      @media(max-width:767px) {
+        .app { min-height:844px; } .rail,.status-strip { display:none; } .page { padding:16px; } .app-body { padding-bottom:0; }
+        .mobile-header { display:flex; gap:8px; padding:12px 16px; border-bottom:1px solid var(--border); background:var(--soft); align-items:start; } .mobile-header .chooser-content { flex:1; min-width:0; } .mobile-header button { flex:none; }
+        .siblings { display:flex; flex-wrap:wrap; gap:12px 24px; padding:14px 12px 0; margin:0 16px; border-bottom:1px solid var(--border); color:var(--muted); } .siblings span { padding:0 0 12px; } .siblings .current { border-bottom:2px solid var(--accent); color:var(--text); }
+        .node-heading h2 { font-size:18px; } .node-heading { gap:8px; margin-bottom:16px; } .node-heading .node-alias { flex-basis:100%; }
+        .work-layout { flex-direction:column; gap:24px; } .work-main,aside,.review aside { width:100%; } aside { border-left:0; border-top:1px solid var(--border); padding:24px 0 0; }
+        .balances { flex-direction:column; gap:20px; } .balance .detail:first-child dd { font-size:22px; } .section-title { margin-bottom:20px; }
+        button,select { min-height:48px; } .actions { gap:8px; } .page-heading { align-items:start; } .page-heading h2 { padding-top:8px; }
+        .desktop-table { display:none; } .channel-rows { display:block; } .channel-row { padding:16px 0; border-bottom:1px solid var(--border); } .row-head,.row-foot { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:baseline; gap:8px; margin-bottom:8px; } .row-foot { font-size:12px; margin:8px 0 0; } .liquidity-values { flex-direction:row; flex-wrap:wrap; justify-content:space-between; gap:8px; }
+        .payment-card,.sample-panel { padding:20px 16px; } .hero-amount { font-size:32px; } .payment-card .numeric { display:block; } .payment-card .numeric dd { text-align:left; } .payment-card .actions { margin:20px 0; }
+        .bottom-nav { display:flex; flex-wrap:wrap; justify-content:space-around; gap:0; border-top:1px solid var(--border); background:var(--soft); margin-top:20px; } .bottom-nav span { padding:16px 8px; min-height:56px; color:var(--muted); } .bottom-nav .current { border-top:2px solid var(--accent); color:var(--accentText); font-weight:600; }
+      }
+    `;
+
+    function fontCSS(candidate) {
+      return [candidate,{id:'geist-mono',family:'Geist Mono'}].map(font => [
+        ...WEIGHTS.map(weight => ({weight,style:'normal'})),
+        ...(font.id === 'geist-mono' ? [] : [{weight:400,style:'italic'}]),
+      ].map(({weight,style}) => `@font-face{font-family:'${font.family}';font-style:${style};font-weight:${weight};font-display:swap;src:url('https://cdn.jsdelivr.net/npm/@fontsource/${font.id}@${FONT_VERSION}/files/${font.id}-latin-${weight}-${style}.woff2') format('woff2');}`).join('')).join('');
+    }
+
+    function shell(candidate, settings) {
+      const f = formatters(settings.locale);
+      const surfaces = {overview,channels,payment,samples};
+      const active = settings.screen === 'channels' ? 'Channels' : settings.screen === 'payment' ? 'Operations' : 'Overview';
+      const navItem = text => `<div class="nav-item${text === active ? ' current' : ''}">${text}</div>`;
+      const chooser = `<div class="chooser-content"><span class="dot"></span><span>${FIXTURE.node}<span class="muted"> · Regtest</span></span><span class="chevron">⌄</span></div>`;
+      const themeTokens = Object.entries(PALETTES[settings.theme]).map(([key,value]) => `--${key}:${value}`).join(';');
+      return `<!doctype html><html lang="en"><head><meta charset="utf-8"><style>${fontCSS(candidate)}:root{color-scheme:${settings.theme};${themeTokens};--sans:'${candidate.family}',system-ui,-apple-system,'Segoe UI',Roboto,'Noto Sans',sans-serif;}${screenStyles}</style></head><body><div class="app"><div class="rail"><div class="chooser">${chooser}</div><div class="rail-nav">${navItem('Overview')}<div class="nav-group">Wallet</div>${['Payments','Invoices','On-chain'].map(navItem).join('')}<div class="nav-group">Network</div>${['Channels','Peers','Operations','Fleet','More'].map(navItem).join('')}</div><div class="rail-bottom"><p>Dark　 Light　 System</p><p><span class="mono small">lightning-driver</span>　 Sign out</p></div></div><div class="app-body"><div class="status-strip"><span>Writable</span>${state('Online')}<span class="muted">Block ${mono('250')}</span><span class="muted">Observed ${f.time(FIXTURE.timestamp)} · 1 minute ago</span><span class="strip-action">${button('Send and receive',true)}</span><span>sat　 BTC</span><span class="muted">Go to <kbd>Ctrl + K</kbd></span></div><div class="mobile-header">${chooser}${button('⇅',true)}</div><div class="siblings"><span class="current">${settings.screen === 'channels' ? 'Channels' : 'Payments'}</span><span>${settings.screen === 'channels' ? 'Peers' : 'Invoices'}</span><span>On-chain</span></div><main class="page"><div class="node-heading"><h2 class="node-alias">${FIXTURE.node}</h2><span class="badge">Regtest</span>${mono('lnd-lab-frankfurt')}<span class="muted">LND gRPC</span></div>${surfaces[settings.screen](f)}</main><div class="bottom-nav">${['Overview','Wallet','Channels','More'].map(item => `<span class="${item === (settings.screen === 'channels' ? 'Channels' : settings.screen === 'overview' ? 'Overview' : 'Wallet') ? 'current' : ''}">${item}</span>`).join('')}</div></div></div></body></html>`;
+    }
+
+    CANDIDATES.forEach((candidate,index) => {
+      const element = document.createElement('section');
+      element.className = 'candidate';
+      element.id = candidate.id;
+      element.setAttribute('aria-labelledby',`${candidate.id}-heading`);
+      element.innerHTML = `<div class="candidate-heading"><h2 id="${candidate.id}-heading">0${index+1} ${candidate.family}</h2><span class="font-status" role="status" aria-live="polite">Loading fonts…</span><span class="frame-note"></span></div><div class="canvas-scroll" tabindex="0" role="region" aria-label="${candidate.family} screen canvas"><iframe title="${candidate.family} Lightning Driver specimen" sandbox="allow-same-origin"></iframe></div>`;
+      document.getElementById('candidates').append(element);
+    });
+
+    let generation = 0;
+    async function verifyFonts(doc, family) {
+      const requests = [
+        ...WEIGHTS.map(weight => ({family,weight,style:'normal'})),
+        {family,weight:400,style:'italic'},
+        ...WEIGHTS.map(weight => ({family:'Geist Mono',weight,style:'normal'})),
+      ];
+      const results = await Promise.allSettled(requests.map(async font => {
+        const declaration = `${font.style} ${font.weight} 14px "${font.family}"`;
+        const faces = await doc.fonts.load(declaration,FONT_SAMPLE);
+        if (!faces.length || faces.some(face => face.status !== 'loaded') || !doc.fonts.check(declaration,FONT_SAMPLE)) throw new Error(`${font.family} ${font.weight} ${font.style}`);
+      }));
+      return results.flatMap((result,index) => result.status === 'rejected' ? [`${requests[index].family} ${requests[index].weight} ${requests[index].style}`] : []);
+    }
+
+    // Text-only enlargement: double each computed font and line height, not layout dimensions or page zoom.
+    function enlargeText(doc) {
+      const sizes = [...doc.body.querySelectorAll('*'),doc.body].map(element => {
+        const css = doc.defaultView.getComputedStyle(element);
+        return {element,font:parseFloat(css.fontSize),line:parseFloat(css.lineHeight)};
+      });
+      sizes.forEach(({element,font,line}) => {
+        element.style.fontSize = `${font*2}px`;
+        if (Number.isFinite(line)) element.style.lineHeight = `${line*2}px`;
+      });
+    }
+
+    function render() {
+      const currentGeneration = ++generation;
+      const settings = Object.fromEntries(Object.entries(controls).map(([key,control]) => [key,control.value]));
+      document.documentElement.dataset.theme = settings.theme;
+      const width = VIEWPORTS[settings.viewport];
+      const doubled = settings.viewport.startsWith('text');
+      window.specimenReady = false;
+      Promise.all(CANDIDATES.map(candidate => new Promise(resolve => {
+        const sectionElement = document.getElementById(candidate.id);
+        const frame = sectionElement.querySelector('iframe');
+        const status = sectionElement.querySelector('.font-status');
+        sectionElement.querySelector('.frame-note').textContent = `${width} px · ${settings.theme} · ${settings.locale}${doubled ? ' · 200% text' : ''}`;
+        status.textContent = 'Loading fonts…';
+        status.dataset.status = 'loading';
+        frame.style.width = `${width}px`;
+        frame.style.height = `${width < 768 ? 844 : 1000}px`;
+        frame.onload = async () => {
+          const doc = frame.contentDocument;
+          // The sandbox prevents specimen scripts, forms and operational navigation.
+          // Leave text selection and table scrolling available; only sample controls are inert.
+          doc.querySelectorAll('button,select,input,textarea,summary').forEach(control => { control.inert = true; });
+          let failures;
+          let deadline;
+          try {
+            failures = await Promise.race([
+              verifyFonts(doc,candidate.family),
+              new Promise((_,reject) => { deadline = setTimeout(() => reject(new Error('Font request timed out')),20000); }),
+            ]);
+          } catch (error) {
+            failures = [error.message];
+          } finally {
+            clearTimeout(deadline);
+          }
+          if (currentGeneration !== generation) { resolve(); return; }
+          status.dataset.status = failures.length ? 'failed' : 'loaded';
+          status.textContent = failures.length ? `${candidate.family}: FAILED (fallback shown) · ${failures.join(', ')}` : `${candidate.family}: loaded · Geist Mono: loaded · 400/500/600/700 + UI italic`;
+          if (doubled) enlargeText(doc);
+          await new Promise(requestAnimationFrame);
+          frame.style.height = `${Math.max(width < 768 ? 844 : 1000,doc.documentElement.scrollHeight,doc.body.scrollHeight)}px`;
+          resolve();
+        };
+        frame.srcdoc = shell(candidate,settings);
+      }))).then(() => { if (currentGeneration === generation) window.specimenReady = true; });
+    }
+    Object.values(controls).forEach(control => control.addEventListener('change',render));
+    render();
+  </script>
+</body>
+</html>
