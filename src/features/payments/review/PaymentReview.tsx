@@ -2,7 +2,7 @@ import { Alert, Flex } from '@jfrader/ui';
 import { useQuery } from '@tanstack/react-query';
 import { decodeQueryOptions } from '../../../api/node-queries';
 import type { NodeSummary, Operation } from '../../../api/types';
-import { LoadingState } from '../../../components/LoadingState';
+import { LocalPending } from '../../../components/PendingRegion';
 import { useDeadlineNow } from '../../../lib/use-now';
 import { ConfirmPanel } from '../../operations/ConfirmPanel';
 import { confirmBlockReason } from '../../operations/confirm-block';
@@ -33,7 +33,7 @@ export function PaymentReview({ operation, bolt11, node }: PaymentReviewProps) {
   if (blocked !== null) {
     confirmation = <ConfirmPanel operation={operation} node={node} />;
   } else if (decode.isPending) {
-    confirmation = <LoadingState label="Checking the invoice again" />;
+    confirmation = <LocalPending label="Checking the invoice again…" />;
   } else if (!decoded) {
     confirmation = (
       <Flex direction="column" gap="sm" align="start">

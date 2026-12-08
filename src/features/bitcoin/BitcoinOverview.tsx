@@ -4,7 +4,9 @@ import { bitcoinQueryOptions } from '../../api/monitoring';
 import { DetailList } from '../../components/DetailList';
 import { ErrorNotice } from '../../components/ErrorNotice';
 import { Freshness } from '../../components/Freshness';
-import { LoadingState } from '../../components/LoadingState';
+import { PagePending } from '../../components/page-pending';
+import { PendingRegion } from '../../components/PendingRegion';
+import { usePageQueryPending } from '../../components/page-pending-context';
 import { Section } from '../../components/Section';
 import { ButtonLink } from '../../components/ButtonLink';
 import { WorkLayout } from '../../components/WorkLayout';
@@ -24,8 +26,9 @@ export function BitcoinOverview() {
   const size = useControlSize();
   const node = useCurrentNode();
   const query = useQuery(bitcoinQueryOptions(node.id));
-  if (query.isPending) return <LoadingState label="Loading Bitcoin node" />;
-  if (query.isError)
+  usePageQueryPending(query, node.id);
+  if (query.isPending) return <PagePending />;
+  if (query.isError && !query.data)
     return (
       <Section title="Needs attention">
         <ErrorNotice error={query.error} onRetry={() => void query.refetch()} />
@@ -38,7 +41,7 @@ export function BitcoinOverview() {
   );
   const chainData = info.size_on_disk === null ? null : parseWireDecimal(info.size_on_disk);
   const uptime = info.uptime_seconds === null ? null : parseWireDecimal(info.uptime_seconds);
-  return (
+  const content = (
     <WorkLayout
       asideLabel="Node details"
       main={
@@ -130,5 +133,11 @@ export function BitcoinOverview() {
         </Section>
       }
     />
+  );
+  return (
+    <PendingRegion mode="local" identity={`${node.id}/bitcoin`} pending={false} refreshing={query.isFetching} label="Loading Bitcoin node…">
+      {query.isError && <ErrorNotice error={query.error} stale onRetry={() => void query.refetch()} />}
+      {content}
+    </PendingRegion>
   );
 }

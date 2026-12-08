@@ -98,6 +98,7 @@ export function InvoicesPage() {
         onChange={(status) => void navigate({ search: { status } })}
       />
       <PagedList
+        identity={`${node.id}/invoices`}
         caption="Invoices"
         query={invoices}
         columns={listColumns}

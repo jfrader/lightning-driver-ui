@@ -1,8 +1,8 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useContext, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { keyframes } from '@emotion/react';
 import { styled } from '@jfrader/ui';
 import { vars as theme } from '@jfrader/tokens/vars';
-import { PAGE_BODY_FADE_MS, REDUCED_MOTION_MEDIA, REDUCED_MOTION_QUERY } from '../config';
+import { LOCAL_RETAINED_OPACITY, PAGE_BODY_FADE_MS, REDUCED_MOTION_MEDIA, REDUCED_MOTION_QUERY } from '../config';
 import { useMediaQuery } from '../lib/use-media-query';
 import { VisuallyHidden } from './VisuallyHidden';
 
@@ -23,8 +23,55 @@ const Cursor = styled.span({
   '@media (forced-colors: active)': { backgroundColor: 'CanvasText' },
 });
 
+type PendingRegionProps = { pending: boolean; label: string; children?: ReactNode } & (
+  | { mode?: 'page' }
+  | { mode: 'local'; identity: string; refreshing?: boolean }
+);
+
+/** Local identities include node/resource/selection; refreshing is silent, undimmed background work. */
+export function PendingRegion(props: PendingRegionProps) {
+  return props.mode === 'local'
+    ? <LocalRegion key={props.identity} {...props} />
+    : <PageRegion {...props} />;
+}
+
+const RetainedBody = styled.div({
+  '&[data-retained="true"]': {
+    opacity: LOCAL_RETAINED_OPACITY,
+    pointerEvents: 'none',
+    '@media (forced-colors: active)': { opacity: 1 },
+  },
+});
+const LocalStatus = styled.p({ margin: 0 });
+const PageBusyContext = createContext(false);
+
+function LocalRegion({ pending, label, children, refreshing }: Extract<PendingRegionProps, { mode: 'local' }>) {
+  const pageBusy = useContext(PageBusyContext);
+  const snapshot = useRef<ReactNode>(undefined);
+  useLayoutEffect(() => {
+    if (!pending) snapshot.current = children;
+  }, [pending, children]);
+  const retained = pending && snapshot.current != null && snapshot.current !== false;
+  return (
+    <Frame data-testid="local-region">
+      <VisuallyHidden role="status" aria-live="polite" aria-atomic="true">{pending && !pageBusy ? label : ''}</VisuallyHidden>
+      <div aria-busy={pending || refreshing === true}>
+        {pending && !retained && <LocalStatus aria-hidden="true">{label}</LocalStatus>}
+        <RetainedBody inert={pending} data-retained={retained}>
+          {pending ? snapshot.current : children}
+        </RetainedBody>
+      </div>
+    </Frame>
+  );
+}
+
+/** Literal fallback for a local region without a snapshot. */
+export function LocalPending({ label }: { label: string }) {
+  return <PendingRegion mode="local" identity="fallback" pending label={label} />;
+}
+
 /** One page episode; callers aggregate code and blocking data before passing pending. */
-export function PendingRegion({ pending, label, children }: { pending: boolean; label: string; children: ReactNode }) {
+function PageRegion({ pending, label, children }: PendingRegionProps) {
   const reduced = useMediaQuery(REDUCED_MOTION_QUERY);
   const [entering, setEntering] = useState(pending);
   const body = useRef<HTMLDivElement>(null);
@@ -47,7 +94,7 @@ export function PendingRegion({ pending, label, children }: { pending: boolean; 
       <Frame data-testid="page-body" aria-busy={active} style={active ? { minHeight: height.current } : undefined}>
         <Body ref={body} inert={pending} data-phase={pending ? 'pending' : active ? 'entering' : 'ready'}
           onAnimationEnd={(event) => { if (event.target === event.currentTarget && !pending) setEntering(false); }}>
-          {children}
+          <PageBusyContext value={active}>{children}</PageBusyContext>
         </Body>
         {active && <Cursor data-testid="page-cursor" aria-hidden="true" />}
       </Frame>

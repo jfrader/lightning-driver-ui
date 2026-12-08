@@ -103,6 +103,7 @@ export function TransactionsPage() {
 
   const list = (
     <PagedList
+      identity={`${node.id}/transactions`}
       caption="Transactions"
       query={transactions}
       columns={listColumns}

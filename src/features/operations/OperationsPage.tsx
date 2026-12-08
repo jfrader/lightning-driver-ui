@@ -98,6 +98,7 @@ export function OperationsPage() {
         />
       </Flex>
       <PagedList
+        identity={`${nodeId}/operations`}
         caption="Operations"
         query={operations}
         columns={listColumns}

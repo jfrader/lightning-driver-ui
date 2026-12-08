@@ -5,7 +5,8 @@ import { Identifier } from '../display/Identifier';
 import { DetailList } from '../../components/DetailList';
 import { ErrorNotice } from '../../components/ErrorNotice';
 import { Freshness } from '../../components/Freshness';
-import { LoadingState } from '../../components/LoadingState';
+import { PagePending } from '../../components/page-pending';
+import { PendingRegion } from '../../components/PendingRegion';
 import { usePageQueryPending } from '../../components/page-pending-context';
 import { Section } from '../../components/Section';
 import { useCurrentNode } from '../nodes/use-current-node';
@@ -14,11 +15,12 @@ export function WatchtowerServerPage() {
   const node = useCurrentNode();
   const query = useQuery(watchtowerServerQueryOptions(node.id));
   usePageQueryPending(query, node.id);
-  if (query.isPending) return <LoadingState label="Loading watchtower server" />;
-  if (query.isError) return <ErrorNotice error={query.error} onRetry={() => void query.refetch()} />;
+  if (query.isPending) return <PagePending />;
+  if (query.isError && !query.data) return <ErrorNotice error={query.error} onRetry={() => void query.refetch()} />;
   const info = query.data;
-  return (
+  const content = (
     <Flex direction="column" gap="lg">
+      {query.isError && <ErrorNotice error={query.error} stale onRetry={() => void query.refetch()} />}
       <Section title="Identity">
         <DetailList
           items={[
@@ -47,5 +49,10 @@ export function WatchtowerServerPage() {
       </Section>
       <Freshness observedAt={info.observed_at} stale={info.stale} />
     </Flex>
+  );
+  return (
+    <PendingRegion mode="local" identity={`${node.id}/watchtower-server`} pending={false} refreshing={query.isFetching} label="Loading watchtower server…">
+      {content}
+    </PendingRegion>
   );
 }

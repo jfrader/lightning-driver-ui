@@ -4,7 +4,7 @@ import type { NodeSummary } from '../../api/types';
 import { ErrorNotice } from '../../components/ErrorNotice';
 import { ButtonLink } from '../../components/ButtonLink';
 import { wrappingControlText } from '../../components/control-styles';
-import { LoadingState } from '../../components/LoadingState';
+import { LocalPending } from '../../components/PendingRegion';
 import { DISPLAY_LOCALE } from '../../config';
 import { formatInteger } from '../../lib/money';
 import { isInFlight, OPERATION_KIND, OPERATION_STAGE, OPERATION_STATE } from '../operations/labels';
@@ -33,7 +33,7 @@ export function LiveOperationsButton({ node }: { node: NodeSummary }) {
   const plural = more || PLURAL.select(active.length) !== 'one' ? 'operations' : 'operation';
 
   let content: ReactNode;
-  if (operations.isPending) content = <LoadingState label="Loading operations" />;
+  if (operations.isPending) content = <LocalPending label="Loading operations…" />;
   else if (operations.isError) content = <ErrorNotice error={operations.error} onRetry={() => void operations.refetch()} />;
   else if (active.length === 0) content = <span>No operations in progress.</span>;
   else content = (

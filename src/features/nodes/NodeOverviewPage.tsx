@@ -1,6 +1,6 @@
 import { lazy, Suspense } from 'react';
 import { Disclosure } from '../../components/Disclosure';
-import { LoadingState } from '../../components/LoadingState';
+import { LocalPending } from '../../components/PendingRegion';
 import { Section } from '../../components/Section';
 import { WorkLayout } from '../../components/WorkLayout';
 import { ASIDE_QUERY } from '../../config';
@@ -37,7 +37,7 @@ function LightningOverview() {
           </Section>
           <QuickActions node={node} />
           {surfaces.includes('payments') && (
-            <Suspense fallback={<LoadingState label="Loading recent payments" />}>
+            <Suspense fallback={<Section title="Recent payments"><LocalPending label="Loading recent payments…" /></Section>}>
               <RecentPayments nodeId={node.id} />
             </Suspense>
           )}

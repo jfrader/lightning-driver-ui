@@ -104,6 +104,7 @@ export function ChannelsPage() {
       />
       <ShareKey label="Liquidity key" items={LIQUIDITY_PARTS} />
       <PagedList
+        identity={`${node.id}/channels`}
         caption="Channels"
         query={channels}
         columns={columns}

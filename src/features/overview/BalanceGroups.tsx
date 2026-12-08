@@ -4,7 +4,7 @@ import { balancesQueryOptions } from '../../api/node-queries';
 import type { Balances } from '../../api/types';
 import { ErrorNotice } from '../../components/ErrorNotice';
 import { Freshness } from '../../components/Freshness';
-import { LoadingState } from '../../components/LoadingState';
+import { LocalPending, PendingRegion } from '../../components/PendingRegion';
 import { TABLE_MEDIA } from '../../config';
 import { Amount } from '../display/Amount';
 import { type WireUnit } from '../../lib/money';
@@ -96,11 +96,12 @@ const GROUPS: readonly BalanceGroup[] = [
 /** Exact balances per group; `Not reported` for nulls. Remote balance is a balance, not receive capacity. */
 export function BalanceGroups({ nodeId }: { nodeId: string }) {
   const balances = useQuery(balancesQueryOptions(nodeId));
-  if (balances.isPending) return <LoadingState label="Loading balances" />;
-  if (balances.isError) return <ErrorNotice error={balances.error} onRetry={() => void balances.refetch()} />;
+  if (balances.isPending) return <LocalPending label="Loading balances…" />;
+  if (balances.isError && !balances.data) return <ErrorNotice error={balances.error} onRetry={() => void balances.refetch()} />;
   const data = balances.data;
   return (
-    <>
+    <PendingRegion mode="local" identity={`${nodeId}/balances`} pending={false} refreshing={balances.isFetching} label="Loading balances…">
+      {balances.isError && <ErrorNotice error={balances.error} stale onRetry={() => void balances.refetch()} />}
       <Grid>
         {GROUPS.map((group) => {
           const lines = [group.lead, ...group.rows];
@@ -130,6 +131,6 @@ export function BalanceGroups({ nodeId }: { nodeId: string }) {
         })}
       </Grid>
       <Freshness observedAt={data.observed_at} stale={data.stale} />
-    </>
+    </PendingRegion>
   );
 }
