@@ -1,6 +1,6 @@
 import { createContext, useContext } from 'react';
 import type { ThemeName } from '@jfrader/ui';
-import { AMBER } from './palette';
+import { APP_PALETTE } from './palette';
 import type { ThemePreference } from './theme-preference';
 
 interface AppearanceContextValue {
@@ -21,7 +21,7 @@ export function useAppearance(): AppearanceContextValue {
 
 /** Composition chart colours, resolved for the active theme (SVG attributes cannot read CSS variables). */
 export function useChartColors() {
-  const color = AMBER[useAppearance().theme];
+  const color = APP_PALETTE[useAppearance().theme];
   return { primary: color.accent, secondary: color.textSubtle, remainder: color.borderControl, separator: color.surface };
 }
 

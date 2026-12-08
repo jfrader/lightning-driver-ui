@@ -19,7 +19,7 @@ html[data-theme='light'] {
 [data-app-status='info'] { color: var(--ui-color-info); }
 [data-app-status='danger'] { color: var(--ui-color-danger-text); }
 
-[data-app-status] > [data-status-marker][aria-hidden='true'] {
+[data-app-status] > [data-status-marker] {
   display: inline-block;
   flex: none;
   box-sizing: border-box;
