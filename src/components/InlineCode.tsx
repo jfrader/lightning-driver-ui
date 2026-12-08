@@ -1,7 +1,8 @@
 import { styled } from '@jfrader/ui';
+import { mono } from './text-rule';
 
 export const InlineCode = styled.code(({ theme }) => ({
-  fontFamily: theme.font.mono,
+  ...mono({ theme }),
   fontSize: theme.textSize.sm,
   overflowWrap: 'anywhere',
   minInlineSize: 0,

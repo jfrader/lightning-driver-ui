@@ -7,4 +7,6 @@ import type { JfraderTheme } from '@jfrader/ui';
 export const mono = ({ theme }: { theme: JfraderTheme }) => ({
   fontFamily: theme.font.mono,
   fontVariantNumeric: 'tabular-nums' as const,
+  fontVariantLigatures: 'none' as const,
+  fontSizeAdjust: '.53',
 });

@@ -82,8 +82,8 @@ export const AMBER = {
 const SHAPE = {
   radius: { sm: '3px', md: '4px', lg: '6px', xl: '6px', full: '4px' },
   font: {
-    sans: "system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', sans-serif",
-    mono: "ui-monospace, 'SF Mono', 'Cascadia Mono', 'JetBrains Mono', Menlo, Consolas, 'Liberation Mono', monospace",
+    sans: 'var(--app-font-sans)',
+    mono: 'var(--app-font-mono)',
   },
 };
 

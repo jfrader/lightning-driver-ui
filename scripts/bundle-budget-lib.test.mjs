@@ -232,13 +232,13 @@ describe('asset and aggregate allowances', () => {
       { fileName: 'used.woff2', bytes: 100 }, { fileName: 'unused.woff2', bytes: 100 },
     ];
     expect(evaluateBudget(build(), BUDGET, assets).failures.join()).toContain('Font preload unused.woff2 has no matching @font-face URL');
-    assets[0].source = '<link rel="preload" as="font" href="/used.woff2">';
+    assets[0].source = '<link rel="preload" as="font" href="/used.woff2" crossorigin type="font/woff2">';
     expect(evaluateBudget(build(), BUDGET, assets).failures).toEqual([]);
   });
 
   it('resolves nested font-face URLs and requires the same query string on the preload', () => {
     const assets = [
-      { ...ASSETS[0], source: '<link rel="preload" as="font" href="/font.woff2?v=1">' },
+      { ...ASSETS[0], source: '<link rel="preload" as="font" href="/font.woff2?v=1" crossorigin type="font/woff2">' },
       { ...ASSETS[1], source: '@media screen{@font-face{font-family:Test;src:url("../font.woff2?v=1")}}' },
       { fileName: 'font.woff2', bytes: 100 },
     ];
@@ -256,6 +256,19 @@ describe('asset and aggregate allowances', () => {
     for (const invalid of [undefined, -1, Infinity, '6000']) {
       expect(() => evaluateBudget(build(), { ...BUDGET, cssGzipBytes: invalid })).toThrow('Invalid budget');
     }
+  });
+
+  it.each([
+    'type="font/woff2"',
+    'crossorigin',
+    'crossorigin="use-credentials" type="font/woff2"',
+  ])('rejects font preload request attributes that do not match CSS font requests: %s', (attributes) => {
+    const assets = [
+      { ...ASSETS[0], source: `<link rel="preload" as="font" href="/font.woff2" ${attributes}>` },
+      { ...ASSETS[1], source: '@font-face{font-family:Test;src:url("../font.woff2")}' },
+      { fileName: 'font.woff2', bytes: 100 },
+    ];
+    expect(evaluateBudget(build(), BUDGET, assets).failures.join()).toContain('font/woff2 and anonymous CORS');
   });
 
   it.each(['/repo/node_modules/@new/runtime/index.js', '/repo/node_modules/parent/node_modules/@new/runtime/index.js'])('requires an offset for a direct runtime package resolved at %s', (id) => {
