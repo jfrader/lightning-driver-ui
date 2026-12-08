@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { installSyntheticApi } from './synthetic-api';
 import { doubleText } from './text-size';
+import { evaluateContrast, readContrastSamples } from './contrast';
 
 const surfaces = ['bg', 'bg-soft', 'surface', 'surface-raised', 'surface-hover', 'surface-inset'];
 const overlays = ['', 'accent-soft', 'accent-soft-hover', 'success-soft', 'warning-soft', 'info-soft', 'danger-soft', 'danger-soft-hover'];
@@ -71,40 +72,8 @@ for (const locale of ['en-US', 'de-DE']) test.describe(locale, () => {
       await heading.evaluate(element => element.setAttribute('data-contrast', 'painted-heading/text'));
       if (width === 390 && enlarged) await doubleText(page);
       await expect(page.locator('#semantic-probes [data-contrast]')).toHaveCount(surfaces.length * overlays.length * textRoles.length);
-      const results = await page.locator('[data-contrast], [data-control]').evaluateAll(elements => {
-        type RGB = [number, number, number, number];
-        const parse = (color: string): RGB => {
-          const channels = color.match(/[\d.]+/g)!.map(Number);
-          return [channels[0], channels[1], channels[2], channels[3] ?? 1];
-        };
-        const over = (fg: RGB, bg: RGB): RGB => [
-          ...fg.slice(0, 3).map((channel, i) => channel * fg[3] + bg[i] * (1 - fg[3])), 1,
-        ] as RGB;
-        const background = (element: Element | null): RGB => {
-          if (!element) return [255, 255, 255, 1];
-          return over(parse(getComputedStyle(element).backgroundColor), background(element.parentElement));
-        };
-        const luminance = (color: RGB) => color.slice(0, 3).map(channel => {
-          const value = channel / 255;
-          return value <= .04045 ? value / 12.92 : ((value + .055) / 1.055) ** 2.4;
-        }).reduce((sum, channel, i) => sum + channel * [.2126, .7152, .0722][i], 0);
-        const ratio = (a: RGB, b: RGB) => (Math.max(luminance(a), luminance(b)) + .05) / (Math.min(luminance(a), luminance(b)) + .05);
-        return elements.flatMap(element => {
-          const style = getComputedStyle(element);
-          const bg = background(element);
-          if (element.hasAttribute('data-control')) {
-            const border = parse(style.borderTopColor);
-            (element as HTMLElement).focus();
-            const outline = parse(getComputedStyle(element).outlineColor);
-            return [
-              { role: `control/${element.getAttribute('data-control')}`, ratio: Math.min(ratio(border, bg), ratio(border, background(element.parentElement))), minimum: 3 },
-              { role: `focus/${element.getAttribute('data-control')}`, ratio: ratio(outline, background(element.parentElement)), minimum: 3 },
-            ];
-          }
-          const role = element.getAttribute('data-contrast')!;
-          return [{ role, ratio: ratio(over(parse(style.color), bg), bg), minimum: role.endsWith('/text') ? 7 : 4.5 }];
-        });
-      });
+      const samples = await page.locator('[data-contrast], [data-control]').evaluateAll(readContrastSamples);
+      const results = samples.map(evaluateContrast);
       await test.info().attach(`contrast-${width}-${enlarged ? '200' : '100'}`, { body: JSON.stringify(results), contentType: 'application/json' });
       for (const result of results) expect(result.ratio, `${theme}/${width}/${result.role}`).toBeGreaterThanOrEqual(result.minimum);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
@@ -120,6 +89,11 @@ for (const locale of ['en-US', 'de-DE']) test.describe(locale, () => {
       if (tone === 'warning') await expect(marker).toHaveCSS('transform', 'matrix(0.707107, 0.707107, -0.707107, 0.707107, 0, 0)');
       if (tone === 'unknown') await expect(marker).toHaveCSS('border-top-style', 'solid');
     }
+    const warningMarker = page.locator('[data-app-status="warning"] [data-status-marker]');
+    const markerSize = await warningMarker.evaluate(element => ({ width: element.clientWidth, height: element.clientHeight }));
+    await warningMarker.evaluate(element => element.removeAttribute('aria-hidden'));
+    expect(await warningMarker.evaluate(element => ({ width: element.clientWidth, height: element.clientHeight }))).toEqual(markerSize);
+    await warningMarker.evaluate(element => element.setAttribute('aria-hidden', 'true'));
     const focus = page.locator('[data-control="surface"]');
     await focus.focus();
     await expect(focus).toHaveCSS('outline-style', 'solid');

@@ -1,10 +1,10 @@
-import { createTheme, type ThemeName, type ThemeTokens } from '@jfrader/ui';
+import { createTheme, type JfraderTheme, type ThemeName, type ThemeTokens } from '@jfrader/ui';
 
 /**
- * App-owned workbench roles. Amber denotes links/selection, or warning within explicit status
- * grammar; money uses neutral text. Focus is independent of the selection edge.
+ * App-owned workbench roles. Link/selection amber and status-only warning orange stay distinct;
+ * money uses neutral text. Focus is independent of the selection edge.
  */
-export const AMBER = {
+export const APP_PALETTE = {
   dark: {
     bg: '#0e0d0b',
     bgSoft: '#12110e',
@@ -27,8 +27,8 @@ export const AMBER = {
     accentSoft: 'rgb(232 163 58 / .13)',
     accentSoftHover: 'rgb(232 163 58 / .2)',
     accentBorder: 'rgb(232 163 58 / .45)',
-    warning: '#f0b45a',
-    warningSoft: 'rgb(240 180 90 / .12)',
+    warning: '#efa56f',
+    warningSoft: 'rgb(239 165 111 / .12)',
     success: '#7cc489',
     successSoft: 'rgb(124 196 137 / .12)',
     info: '#9cb6ee',
@@ -37,9 +37,9 @@ export const AMBER = {
     dangerHover: '#b3202f',
     dangerText: '#ff8791',
     dangerContrast: '#ffffff',
-    dangerSoft: 'rgb(255 116 128 / .1)',
-    dangerSoftHover: 'rgb(255 116 128 / .16)',
-    dangerBorder: 'rgb(255 116 128 / .45)',
+    dangerSoft: 'rgb(255 135 145 / .1)',
+    dangerSoftHover: 'rgb(255 135 145 / .16)',
+    dangerBorder: 'rgb(255 135 145 / .45)',
     scrim: 'rgb(6 5 4 / .72)',
   },
   light: {
@@ -64,8 +64,8 @@ export const AMBER = {
     accentSoft: 'rgb(151 87 0 / .1)',
     accentSoftHover: 'rgb(151 87 0 / .16)',
     accentBorder: 'rgb(151 87 0 / .4)',
-    warning: '#804900',
-    warningSoft: 'rgb(151 87 0 / .09)',
+    warning: '#803d18',
+    warningSoft: 'rgb(128 61 24 / .09)',
     success: '#206239',
     successSoft: 'rgb(45 122 72 / .1)',
     info: '#2e5195',
@@ -74,12 +74,12 @@ export const AMBER = {
     dangerHover: '#9c1a28',
     dangerText: '#ab1e2c',
     dangerContrast: '#ffffff',
-    dangerSoft: 'rgb(179 32 47 / .08)',
-    dangerSoftHover: 'rgb(179 32 47 / .13)',
-    dangerBorder: 'rgb(179 32 47 / .4)',
+    dangerSoft: 'rgb(171 30 44 / .08)',
+    dangerSoftHover: 'rgb(171 30 44 / .13)',
+    dangerBorder: 'rgb(171 30 44 / .4)',
     scrim: 'rgb(27 23 18 / .45)',
   },
-} as const satisfies Record<ThemeName, Record<string, string>>;
+} as const satisfies Record<ThemeName, Partial<Record<keyof JfraderTheme['color'], string>>>;
 
 const SHAPE = {
   radius: { sm: '3px', md: '4px', lg: '6px', xl: '6px', full: '4px' },
@@ -90,7 +90,7 @@ const SHAPE = {
 };
 
 function buildTokens(name: ThemeName): ThemeTokens {
-  const color = AMBER[name];
+  const color = APP_PALETTE[name];
   return createTheme({ base: name, accent: color.accent, tokens: { ...SHAPE, color } });
 }
 

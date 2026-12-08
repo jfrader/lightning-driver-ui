@@ -21,4 +21,12 @@ describe.each(['dark', 'light'] as const)('%s semantic palette', name => {
     expect(color.focusRing).not.toBe(color.accent);
     expect(color.focusRing).not.toBe(color.accentBorder);
   });
+
+  it('keeps warning distinct from links, selection and danger', () => {
+    const { color } = THEME_TOKENS[name];
+    if (!color) throw new Error('Missing theme colors');
+    for (const role of ['accent', 'accentText', 'danger', 'dangerText'] as const) {
+      expect(color.warning).not.toBe(color[role]);
+    }
+  });
 });
