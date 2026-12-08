@@ -2,12 +2,18 @@
  * The x-height adjustments (sans .51, mono .53) are OS/2.sxHeight / head.unitsPerEm
  * from these shipped files. font-size-adjust applies that metric to every local fallback,
  * without replacing the platform-specific fallback stacks or guessing local font metrics.
- * Static 600/700 would exceed the 80 kB cap with the existing italic wording. */
+ * Static 600/700 would exceed the 80 kB cap with the existing italic wording.
+ * Instrument's hhea ascent/descent are 97%/25%, with zero line gap. Move 7% from
+ * ascent to descent: mixed Instrument regular / DejaVu medium at 14/16px stays
+ * within a 1px control baseline gap while retaining the 122% line-box extent. */
 @font-face {
   font-family: 'Instrument Sans';
   font-style: normal;
   font-weight: 400;
   font-display: optional;
+  ascent-override: 90%;
+  descent-override: 32%;
+  line-gap-override: 0%;
   src: url('@fontsource/instrument-sans/files/instrument-sans-latin-400-normal.woff2') format('woff2');
 }
 @font-face {
@@ -15,6 +21,9 @@
   font-style: normal;
   font-weight: 500;
   font-display: optional;
+  ascent-override: 90%;
+  descent-override: 32%;
+  line-gap-override: 0%;
   src: url('@fontsource/instrument-sans/files/instrument-sans-latin-500-normal.woff2') format('woff2');
 }
 @font-face {
@@ -22,6 +31,9 @@
   font-style: italic;
   font-weight: 400;
   font-display: optional;
+  ascent-override: 90%;
+  descent-override: 32%;
+  line-gap-override: 0%;
   src: url('@fontsource/instrument-sans/files/instrument-sans-latin-400-italic.woff2') format('woff2');
 }
 @font-face {

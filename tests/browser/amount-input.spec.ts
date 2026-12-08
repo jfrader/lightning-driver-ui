@@ -9,10 +9,22 @@ const unitChoice = (page: Page, unit: 'sat' | 'BTC') =>
   page.getByRole('radiogroup', { name: 'Amount unit' }).getByRole('radio', { name: unit });
 const creates = (requests: RecordedRequest[]) => requests.filter((r) => r.path.endsWith('/operations'));
 
-for (const width of [390, 1440]) {
-  test(`@layout amount inputs align with their units at ${width}`, async ({ page }) => {
+for (const fontState of ['normal', 'medium fallback']) for (const width of [390, 1440]) {
+  test(`@layout amount inputs align with their units at ${width} (${fontState})`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await installSyntheticApi(page);
+    if (fontState === 'medium fallback') {
+      // A critical regular preload can succeed while optional medium stays on
+      // the runner's DejaVu fallback. Keep that mixed-face state deterministic.
+      await page.route('**/instrument-sans-latin-500-normal-*.woff2', route => route.abort());
+      await page.route('**/assets/index-*.js', async route => {
+        const response = await route.fetch();
+        await page.waitForFunction(() => document.fonts.size > 0);
+        await page.addStyleTag({ content: ':root { --app-font-sans: "Instrument Sans", "DejaVu Sans", sans-serif; }' });
+        await page.evaluate(() => document.fonts.load('400 16px "Instrument Sans"'));
+        await route.fulfill({ response });
+      });
+    }
     for (const [path, label] of [
       ['/nodes/lnd-lab?send=1&action=send_onchain', 'Amount'],
       ['/nodes/lnd-lab?receive=1&action=create_invoice', 'Amount'],
@@ -23,6 +35,27 @@ for (const width of [390, 1440]) {
       await expect(input).toBeVisible();
       await input.fill('10000');
       await page.evaluate(() => document.fonts.ready);
+      if (fontState === 'medium fallback') {
+        await input.evaluate(element => {
+          element.setAttribute('data-amount-font-probe', '');
+          element.closest('[data-ui="text-field"]')!.parentElement!.querySelector('[role="radio"] span[id]')!
+            .setAttribute('data-unit-font-probe', '');
+        });
+        const session = await page.context().newCDPSession(page);
+        await session.send('DOM.enable');
+        await session.send('CSS.enable');
+        const { root } = await session.send('DOM.getDocument');
+        for (const [selector, family, custom] of [
+          ['[data-amount-font-probe]', 'Instrument Sans', true],
+          ['[data-unit-font-probe]', 'DejaVu Sans', false],
+        ] as const) {
+          const { nodeId } = await session.send('DOM.querySelector', { nodeId: root.nodeId, selector });
+          const { fonts } = await session.send('CSS.getPlatformFontsForNode', { nodeId });
+          expect(fonts.filter(font => font.glyphCount > 0).map(font => ({ family: font.familyName, custom: font.isCustomFont })))
+            .toContainEqual({ family, custom });
+        }
+        await session.detach();
+      }
       await expect.poll(async () => input.evaluate((element) => {
         const group = element.closest('[data-ui="text-field"]')!.parentElement!.querySelector('[role="radiogroup"]')!;
         const a = element.getBoundingClientRect();
