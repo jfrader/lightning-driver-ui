@@ -1,9 +1,44 @@
 import { expect, test } from '@playwright/test';
 import { FIXTURE_NOW, fixture, installSyntheticApi, operation, unresolvedOperation } from './synthetic-api';
 
-for (const expired of [false, true]) {
-  test(`pagination retains the previous observation inert until replacement or expiry (expired: ${expired})`, async ({ page }) => {
+for (const scope of [
+  { resource: 'payments', fixture: 'payments_page', field: 'status', label: 'State', first: 'Failed', second: 'Pending' },
+  { resource: 'invoices', fixture: 'invoices_page', field: 'status', label: 'State', first: 'Unpaid', second: 'Paid' },
+  { resource: 'channels', fixture: 'channels_page', field: 'state', label: 'State', first: 'Inactive', second: 'Closing' },
+  { resource: 'operations', fixture: 'operations_page', field: 'state', label: 'State', first: 'Failed', second: 'Pending' },
+  { resource: 'operations', fixture: 'operations_page', field: 'kind', label: 'Action', first: 'Create invoice', second: 'Pay invoice' },
+] as const) {
+  test(`${scope.resource} ${scope.field} changes discard rows from the previous filter, including mid-pending`, async ({ page }) => {
     await installSyntheticApi(page);
+    let release!: () => void;
+    const gate = new Promise<void>(resolve => { release = resolve; });
+    await page.route(`**/api/v1/nodes/lnd-lab/${scope.resource}?*`, async route => {
+      if (!new URL(route.request().url()).searchParams.has(scope.field)) return route.fallback();
+      await gate;
+      return route.fulfill({ json: { ...fixture(scope.fixture), node_id: 'lnd-lab', items: [], next_cursor: null } });
+    });
+    await page.goto(`/nodes/lnd-lab/${scope.resource}`);
+    const rows = page.locator('a[data-row-primary]');
+    await expect(rows.first()).toBeVisible();
+    await expect(page.getByTestId('page-cursor')).toHaveCount(0);
+    for (const option of [scope.first, scope.second]) {
+      await page.getByRole('combobox', { name: scope.label, exact: true }).click();
+      await page.getByRole('option', { name: option, exact: true }).click();
+      await expect(page.getByTestId('local-region').locator('p').filter({ hasText: `Loading ${scope.resource}…` })).toBeVisible();
+      await expect(rows).toHaveCount(0);
+      await expect(page.locator('[data-retained="true"]')).toHaveCount(0);
+      await expect(page.getByTestId('page-cursor')).toHaveCount(0);
+    }
+    release();
+    await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
+    await expect(rows).toHaveCount(0);
+  });
+}
+
+for (const { theme, expired } of ['dark', 'light'].flatMap(theme => [false, true].map(expired => ({ theme, expired })))) {
+  test(`pagination retains the previous observation inert until replacement or expiry (${theme}, expired: ${expired})`, async ({ page }) => {
+    await installSyntheticApi(page);
+    await page.addInitScript(value => localStorage.setItem('lightning-driver.theme', value), theme);
     await page.clock.install({ time: FIXTURE_NOW });
     let release!: () => void;
     const gate = new Promise<void>(resolve => { release = resolve; });
@@ -32,8 +67,37 @@ for (const expired of [false, true]) {
     const retained = region.locator('[data-retained="true"]');
     await expect(retained).toHaveAttribute('inert', '');
     await expect(retained.getByText(/^Observed /)).toHaveAttribute('title', observed!);
-    expect(Number(await retained.evaluate(el => getComputedStyle(el).opacity))).toBeGreaterThanOrEqual(.97);
-    expect(Number(await retained.evaluate(el => getComputedStyle(el).opacity))).toBeLessThan(1);
+    const opacity = Number(await retained.evaluate(el => getComputedStyle(el).opacity));
+    expect(opacity).toBeGreaterThanOrEqual(.6);
+    expect(opacity).toBeLessThanOrEqual(.7);
+    for (const text of [retained.getByText('Succeeded', { exact: true }), retained.getByText(/^Observed /)]) {
+      // Axe excludes inert descendants; composite their rendered foreground and backdrop instead.
+      const contrast = await text.evaluate(element => {
+        const rgba = (value: string) => value.match(/[\d.]+/g)!.map(Number);
+        const over = (foreground: number[], background: number[], alpha = foreground[3] ?? 1) =>
+          background.map((value, index) => foreground[index] * alpha + value * (1 - alpha));
+        const backdrop = (element: Element | null) => {
+          const ancestors: Element[] = [];
+          for (let cursor = element; cursor; cursor = cursor.parentElement) ancestors.unshift(cursor);
+          return ancestors.reduce((background, ancestor) => over(rgba(getComputedStyle(ancestor).backgroundColor), background), [255, 255, 255]);
+        };
+        const retained = element.closest('[data-retained="true"]')!;
+        const canvas = backdrop(retained.parentElement);
+        const background = backdrop(element);
+        let opacity = 1;
+        for (let cursor: Element | null = element; cursor; cursor = cursor.parentElement) {
+          opacity *= Number(getComputedStyle(cursor).opacity);
+          if (cursor === retained) break;
+        }
+        const foreground = over(rgba(getComputedStyle(element).color), background);
+        const luminance = (rgb: number[]) => rgb.map(value => value / 255)
+          .map(value => value <= .04045 ? value / 12.92 : ((value + .055) / 1.055) ** 2.4)
+          .reduce((sum, value, index) => sum + value * [.2126, .7152, .0722][index], 0);
+        const pair = [luminance(over(foreground, canvas, opacity)), luminance(over(background, canvas, opacity))].sort((a, b) => a - b);
+        return (pair[1] + .05) / (pair[0] + .05);
+      });
+      expect(contrast).toBeGreaterThanOrEqual(4.5);
+    }
     await expect(region.getByRole('status').filter({ hasText: 'Loading payments…' })).toHaveCount(1);
     await expect(page.getByTestId('page-cursor')).toHaveCount(0);
     // Keyboard activation cannot reach the retained pager or row; navigation outside it stays usable.

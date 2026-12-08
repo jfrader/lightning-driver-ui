@@ -16,8 +16,8 @@ export const INVOICE_RECEIPT_REFRESH_MS = 5_000;
 export const READ_STALE_MS = 10_000;
 /** Outgoing body fade only; never an indicator delay or a minimum loading hold. */
 export const PAGE_BODY_FADE_MS = 160;
-/** Keep retained success-state text readable against the light canvas. */
-export const LOCAL_RETAINED_OPACITY = .97;
+/** Retained snapshots are visibly distinct; their foreground uses the primary text token. */
+export const LOCAL_RETAINED_OPACITY = .65;
 /** Page prerequisites never impose a loading hold; bootstrap keeps the router defaults. */
 export const PAGE_ROUTE_PENDING_MIN_MS = 0;
 /** Floor between session re-checks, so a client clock ahead of the server cannot spin. */

@@ -71,7 +71,7 @@ export function PaymentsPage() {
         onChange={(status) => void navigate({ search: { status } })}
       />
       <PagedList
-        identity={`${node.id}/payments`}
+        identity={`${node.id}/payments/${search.status ?? ''}`}
         caption="Payments"
         query={payments}
         columns={columns}

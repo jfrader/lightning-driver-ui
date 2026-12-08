@@ -35,6 +35,13 @@ describe('page pending region', () => {
 });
 
 describe('local pending region', () => {
+  it.each([false, null, undefined, '', 0])('retains a legitimately falsy settled snapshot (%s) rather than inventing an empty-region fallback', children => {
+    const { rerender } = render(<PendingRegion mode="local" identity="a/list" pending={false} label="Loading payments…">{children}</PendingRegion>);
+    rerender(<PendingRegion mode="local" identity="a/list" pending label="Loading payments…" />);
+    expect(screen.queryByText('Loading payments…', { selector: 'p' })).not.toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Loading payments…');
+    expect(screen.getByTestId('local-region').querySelector('[data-retained="true"]')).not.toBeNull();
+  });
   it('keeps polling readable and silent while exposing only local busy scope', () => {
     render(<PendingRegion mode="local" identity="a/balances" pending={false} refreshing label="Loading balances…"><span>Observed at noon</span></PendingRegion>);
     expect(screen.getByText('Observed at noon').closest('[aria-busy="true"]')).not.toBeNull();

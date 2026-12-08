@@ -39,23 +39,29 @@ const RetainedBody = styled.div({
   '&[data-retained="true"]': {
     opacity: LOCAL_RETAINED_OPACITY,
     pointerEvents: 'none',
+    '&, & *': { color: theme.color.text },
     '@media (forced-colors: active)': { opacity: 1 },
   },
 });
 const LocalStatus = styled.p({ margin: 0 });
 const PageBusyContext = createContext(false);
+const EMPTY_LOCAL_REGION_IDENTITY = 'empty-local-region';
 
-function LocalRegion({ pending, label, children, refreshing }: Extract<PendingRegionProps, { mode: 'local' }>) {
+function LocalRegion({ pending, label, children, refreshing = false }: Extract<PendingRegionProps, { mode: 'local' }>) {
   const pageBusy = useContext(PageBusyContext);
   const snapshot = useRef<ReactNode>(undefined);
+  const hasSnapshot = useRef(false);
   useLayoutEffect(() => {
-    if (!pending) snapshot.current = children;
+    if (!pending) {
+      snapshot.current = children;
+      hasSnapshot.current = true;
+    }
   }, [pending, children]);
-  const retained = pending && snapshot.current != null && snapshot.current !== false;
+  const retained = pending && hasSnapshot.current;
   return (
     <Frame data-testid="local-region">
       <VisuallyHidden role="status" aria-live="polite" aria-atomic="true">{pending && !pageBusy ? label : ''}</VisuallyHidden>
-      <div aria-busy={pending || refreshing === true}>
+      <div aria-busy={pending || refreshing}>
         {pending && !retained && <LocalStatus aria-hidden="true">{label}</LocalStatus>}
         <RetainedBody inert={pending} data-retained={retained}>
           {pending ? snapshot.current : children}
@@ -67,7 +73,7 @@ function LocalRegion({ pending, label, children, refreshing }: Extract<PendingRe
 
 /** Literal fallback for a local region without a snapshot. */
 export function LocalPending({ label }: { label: string }) {
-  return <PendingRegion mode="local" identity="fallback" pending label={label} />;
+  return <PendingRegion mode="local" identity={EMPTY_LOCAL_REGION_IDENTITY} pending label={label} />;
 }
 
 /** One page episode; callers aggregate code and blocking data before passing pending. */
