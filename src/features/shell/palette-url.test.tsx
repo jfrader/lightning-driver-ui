@@ -5,6 +5,133 @@ import { renderApp } from '../../test/render-app';
 import { readOnlyNode } from '../../test/server';
 
 describe('palette URL', () => {
+  it.each([
+    ['<button>Open</button>', { ctrlKey: true }],
+    ['<div contenteditable="false" tabindex="0">Read only</div>', { metaKey: true }],
+    ['<div role="textbox" aria-readonly="true" tabindex="0">Read only</div>', { ctrlKey: true }],
+    ['<dialog>Closed</dialog><button>Open</button>', { metaKey: true }],
+  ])('accepts an ordinary target and prevents its shortcut: %s', async (markup, modifiers) => {
+    const view = renderApp('/nodes/lnd-lab/payments?sort=amount#records');
+    await screen.findByRole('heading', { name: 'Payments' });
+    const context = document.createElement('div');
+    context.innerHTML = markup;
+    view.container.append(context);
+    const target = context.lastElementChild!;
+    const event = new KeyboardEvent('keydown', { key: 'k', bubbles: true, cancelable: true, ...modifiers });
+    fireEvent(target, event);
+    await screen.findByRole('combobox', { name: 'Go to' });
+    expect(event.defaultPrevented).toBe(true);
+    expect(view.router.state.location.search).toMatchObject({ sort: 'amount', palette: 1 });
+    expect(view.router.state.location.hash).toBe('records');
+    expect(view.history.length).toBe(2);
+  });
+
+  it.each(['body', 'dialog'] as const)('respects another modal even when the event originates on %s', async (origin) => {
+    const view = renderApp('/nodes/lnd-lab/invoices/new');
+    const dialog = await screen.findByRole('dialog', { name: 'Create invoice' });
+    const close = within(dialog).getByRole('button', { name: 'Close' });
+    close.focus();
+    const event = new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true, cancelable: true });
+    fireEvent(origin === 'body' ? document.body : close, event);
+    await view.router.load();
+    expect(event.defaultPrevented).toBe(false);
+    expect(view.router.state.location.search.palette).toBeUndefined();
+    expect(view.history.length).toBe(1);
+    expect(dialog).toHaveAttribute('open');
+    expect(close).toHaveFocus();
+    expect(screen.getAllByRole('dialog')).toEqual([dialog]);
+  });
+
+  it('leaves an already-open palette and its original focus-return target alone', async () => {
+    const view = renderApp('/nodes/lnd-lab/payments');
+    await screen.findByRole('heading', { name: 'Payments' });
+    const opener = screen.getByRole('link', { name: 'Skip to content' });
+    opener.focus();
+    const first = new KeyboardEvent('keydown', { key: 'k', metaKey: true, bubbles: true, cancelable: true });
+    fireEvent(opener, first);
+    const input = await screen.findByRole('combobox', { name: 'Go to' });
+    expect(first.defaultPrevented).toBe(true);
+    await view.user.type(input, 'invoices');
+    const repeat = new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true, cancelable: true });
+    fireEvent(document.body, repeat);
+    await view.router.load();
+    expect(repeat.defaultPrevented).toBe(false);
+    expect(input).toHaveValue('invoices');
+    expect(view.history.length).toBe(2);
+    fireEvent(screen.getByRole('dialog'), new Event('cancel', { cancelable: true }));
+    await waitFor(() => expect(view.router.state.location.search.palette).toBeUndefined());
+    await waitFor(() => expect(opener).toHaveFocus());
+  });
+
+  it.each([
+    '<input>',
+    '<textarea></textarea>',
+    '<select><option data-target>Choice</option></select>',
+    '<div contenteditable="true"><span data-target>Editing</span></div>',
+    '<div contenteditable=""><span data-target>Editing</span></div>',
+    '<div contenteditable="plaintext-only"><span data-target>Editing</span></div>',
+    '<div role="textbox"><span data-target>Editing</span></div>',
+    '<div role="searchbox" aria-readonly="false"><span data-target>Editing</span></div>',
+  ])('leaves editable ancestry in control: %s', async (markup) => {
+    const view = renderApp('/nodes/lnd-lab/payments');
+    await screen.findByRole('heading', { name: 'Payments' });
+    const context = document.createElement('div');
+    context.innerHTML = markup;
+    view.container.append(context);
+    const target = context.querySelector('[data-target]') ?? context.firstElementChild!;
+    const event = new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true, cancelable: true });
+    fireEvent(target, event);
+    await view.router.load();
+    expect(event.defaultPrevented).toBe(false);
+    expect(view.router.state.location.search.palette).toBeUndefined();
+    expect(view.history.length).toBe(1);
+  });
+
+  it('checks composed editable ancestry across an open shadow root', async () => {
+    const view = renderApp('/nodes/lnd-lab/payments');
+    await screen.findByRole('heading', { name: 'Payments' });
+    const host = document.createElement('div');
+    view.container.append(host);
+    const shadow = host.attachShadow({ mode: 'open' });
+    shadow.innerHTML = '<div role="textbox"><span>Editing</span></div>';
+    const event = new KeyboardEvent('keydown', { key: 'k', metaKey: true, bubbles: true, composed: true, cancelable: true });
+    fireEvent(shadow.querySelector('span')!, event);
+    await view.router.load();
+    expect(event.defaultPrevented).toBe(false);
+    expect(view.router.state.location.search.palette).toBeUndefined();
+    expect(view.history.length).toBe(1);
+  });
+
+  it.each([
+    { isComposing: true },
+    { repeat: true },
+    { altKey: true },
+    { shiftKey: true },
+    { metaKey: true },
+    { ctrlKey: false },
+    { key: 'j' },
+  ])('leaves an ineligible shortcut unprevented: %j', async (init) => {
+    const view = renderApp('/nodes/lnd-lab/payments');
+    await screen.findByRole('heading', { name: 'Payments' });
+    const event = new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true, cancelable: true, ...init });
+    fireEvent(document.body, event);
+    await view.router.load();
+    expect(event.defaultPrevented).toBe(false);
+    expect(view.router.state.location.search.palette).toBeUndefined();
+    expect(view.history.length).toBe(1);
+  });
+
+  it('leaves an already-handled shortcut to its local owner', async () => {
+    const view = renderApp('/nodes/lnd-lab/payments');
+    await screen.findByRole('heading', { name: 'Payments' });
+    const event = new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true, cancelable: true });
+    event.preventDefault();
+    fireEvent(document.body, event);
+    await view.router.load();
+    expect(view.router.state.location.search.palette).toBeUndefined();
+    expect(view.history.length).toBe(1);
+  });
+
   it('retains disabled reasons and counts while skipping disabled matches on Enter', async () => {
     const view = renderApp(`/nodes/${readOnlyNode.id}/payments?palette=1`);
     const input = await screen.findByRole('combobox', { name: 'Go to' });

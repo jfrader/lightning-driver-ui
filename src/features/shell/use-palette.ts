@@ -8,7 +8,13 @@ declare module '@tanstack/react-router' {
 }
 
 function isPaletteShortcut(event: KeyboardEvent): boolean {
-  return event.key.toLowerCase() === 'k' && (event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey;
+  return event.key.toLowerCase() === 'k' && event.metaKey !== event.ctrlKey && !event.altKey && !event.shiftKey;
+}
+
+function hasEditableOrigin(event: KeyboardEvent): boolean {
+  return event.composedPath().some((target) => target instanceof Element && target.matches(
+    'input, textarea, select, [contenteditable=""], [contenteditable="true" i], [contenteditable="plaintext-only" i], [role="textbox"]:not([aria-readonly="true"]), [role="searchbox"]:not([aria-readonly="true"])',
+  ));
 }
 
 /**
@@ -57,13 +63,14 @@ export function usePalette() {
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (!isPaletteShortcut(event) || event.repeat) return;
+      if (event.defaultPrevented || event.isComposing || event.repeat || !isPaletteShortcut(event) || hasEditableOrigin(event)) return;
+      if (open || document.querySelector('dialog[open]')) return;
       event.preventDefault();
       setOpen(true);
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [setOpen]);
+  }, [open, setOpen]);
 
   return { open, setOpen, invoker, recency: recency.current };
 }
