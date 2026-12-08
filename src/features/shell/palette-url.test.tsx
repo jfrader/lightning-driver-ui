@@ -7,6 +7,13 @@ import { readOnlyNode } from '../../test/server';
 describe('palette URL', () => {
   it.each([
     ['<button>Open</button>', { ctrlKey: true }],
+    ['<input readonly value="Read only">', { ctrlKey: true }],
+    ['<textarea readonly>Read only</textarea>', { metaKey: true }],
+    ['<select readonly><option>Read only</option></select>', { ctrlKey: true }],
+    ['<input aria-readonly="true" value="Read only">', { metaKey: true }],
+    ['<input type="checkbox">', { ctrlKey: true }],
+    ['<input type="radio">', { metaKey: true }],
+    ['<input type="button" value="Open">', { ctrlKey: true }],
     ['<div contenteditable="false" tabindex="0">Read only</div>', { metaKey: true }],
     ['<div role="textbox" aria-readonly="true" tabindex="0">Read only</div>', { ctrlKey: true }],
     ['<dialog>Closed</dialog><button>Open</button>', { metaKey: true }],
@@ -17,6 +24,7 @@ describe('palette URL', () => {
     context.innerHTML = markup;
     view.container.append(context);
     const target = context.lastElementChild!;
+    if (target instanceof HTMLElement) target.focus();
     const event = new KeyboardEvent('keydown', { key: 'k', bubbles: true, cancelable: true, ...modifiers });
     fireEvent(target, event);
     await screen.findByRole('combobox', { name: 'Go to' });

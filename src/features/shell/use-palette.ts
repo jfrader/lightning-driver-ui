@@ -7,14 +7,18 @@ declare module '@tanstack/react-router' {
   interface HistoryState { paletteEntry?: boolean }
 }
 
+const EDITABLE_ORIGIN_SELECTOR = [
+  ':is(input:read-write, textarea:read-write, select:enabled:not([readonly]), [role="textbox"], [role="searchbox"]):not([aria-readonly="true"])',
+  '[contenteditable=""], [contenteditable="true" i], [contenteditable="plaintext-only" i]',
+].join(', ');
+
 function isPaletteShortcut(event: KeyboardEvent): boolean {
+  // Accept exactly one shortcut modifier: Ctrl or Meta, never both.
   return event.key.toLowerCase() === 'k' && event.metaKey !== event.ctrlKey && !event.altKey && !event.shiftKey;
 }
 
 function hasEditableOrigin(event: KeyboardEvent): boolean {
-  return event.composedPath().some((target) => target instanceof Element && target.matches(
-    'input, textarea, select, [contenteditable=""], [contenteditable="true" i], [contenteditable="plaintext-only" i], [role="textbox"]:not([aria-readonly="true"]), [role="searchbox"]:not([aria-readonly="true"])',
-  ));
+  return event.composedPath().some((target) => target instanceof Element && target.matches(EDITABLE_ORIGIN_SELECTOR));
 }
 
 /**
