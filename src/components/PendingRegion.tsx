@@ -46,7 +46,7 @@ const LocalStatus = styled.p({ margin: 0 });
 const PageBusyContext = createContext(false);
 const EMPTY_LOCAL_REGION_IDENTITY = 'empty-local-region';
 
-function LocalRegion({ pending, label, children }: Extract<PendingRegionProps, { mode: 'local' }>) {
+function LocalRegion({ pending, label, children, refreshing = false }: Extract<PendingRegionProps, { mode: 'local' }>) {
   const pageBusy = useContext(PageBusyContext);
   const snapshot = useRef<ReactNode>(undefined);
   const hasSnapshot = useRef(false);
@@ -60,7 +60,7 @@ function LocalRegion({ pending, label, children }: Extract<PendingRegionProps, {
   return (
     <Frame data-testid="local-region">
       <VisuallyHidden role="status" aria-live="polite" aria-atomic="true">{pending && !pageBusy ? label : ''}</VisuallyHidden>
-      <div aria-busy={pending}>
+      <div aria-busy={pending || refreshing}>
         {pending && !retained && <LocalStatus aria-hidden="true">{label}</LocalStatus>}
         <RetainedBody inert={pending} data-retained={retained}>
           {pending ? snapshot.current : children}

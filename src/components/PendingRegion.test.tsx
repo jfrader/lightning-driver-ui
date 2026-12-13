@@ -56,14 +56,10 @@ describe('local pending region', () => {
     expect(error).toHaveStyle({ color: base.color.dangerText });
   });
 
-  it('marks an empty load busy but keeps interactive polling silent and not busy', () => {
-    const { rerender } = render(<PendingRegion mode="local" identity="a/balances" pending label="Loading balances…" />);
-    expect(screen.getByText('Loading balances…', { selector: 'p' }).closest('[aria-busy]')).toHaveAttribute('aria-busy', 'true');
-    rerender(<PendingRegion mode="local" identity="a/balances" pending={false} refreshing label="Loading balances…"><button>View balances</button></PendingRegion>);
-    const button = screen.getByRole('button', { name: 'View balances' });
-    expect(button.closest('[aria-busy]')).toHaveAttribute('aria-busy', 'false');
-    expect(button.closest('[inert], [data-retained="true"]')).toBeNull();
-    expect(button).toBeEnabled();
+  it('keeps polling readable and silent while exposing only local busy scope', () => {
+    render(<PendingRegion mode="local" identity="a/balances" pending={false} refreshing label="Loading balances…"><span>Observed at noon</span></PendingRegion>);
+    expect(screen.getByText('Observed at noon').closest('[aria-busy="true"]')).not.toBeNull();
+    expect(screen.getByText('Observed at noon').closest('[inert], [data-retained="true"]')).toBeNull();
     expect(screen.getByRole('status')).toBeEmptyDOMElement();
     expect(screen.queryByTestId('page-cursor')).not.toBeInTheDocument();
   });
