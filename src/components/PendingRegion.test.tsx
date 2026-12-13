@@ -1,5 +1,7 @@
+import { base } from '@jfrader/tokens';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import { LOCAL_RETAINED_OPACITY } from '../config';
 import { PendingRegion } from './PendingRegion';
 
 describe('page pending region', () => {
@@ -42,10 +44,26 @@ describe('local pending region', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Loading payments…');
     expect(screen.getByTestId('local-region').querySelector('[data-retained="true"]')).not.toBeNull();
   });
-  it('keeps polling readable and silent while exposing only local busy scope', () => {
-    render(<PendingRegion mode="local" identity="a/balances" pending={false} refreshing label="Loading balances…"><span>Observed at noon</span></PendingRegion>);
-    expect(screen.getByText('Observed at noon').closest('[aria-busy="true"]')).not.toBeNull();
-    expect(screen.getByText('Observed at noon').closest('[inert], [data-retained="true"]')).toBeNull();
+  it('preserves the error colour while dimming a retained snapshot', ({ onTestFinished }) => {
+    const style = document.createElement('style');
+    style.textContent = `.payment-error { color: ${base.color.dangerText}; }`;
+    document.head.prepend(style);
+    onTestFinished(() => style.remove());
+    const { rerender } = render(<PendingRegion mode="local" identity="a/list" pending={false} label="Loading payments…"><span className="payment-error">Payment failed</span></PendingRegion>);
+    rerender(<PendingRegion mode="local" identity="a/list" pending label="Loading payments…" />);
+    const error = screen.getByText('Payment failed');
+    expect(error.closest('[data-retained="true"]')).toHaveStyle({ opacity: LOCAL_RETAINED_OPACITY });
+    expect(error).toHaveStyle({ color: base.color.dangerText });
+  });
+
+  it('marks an empty load busy but keeps interactive polling silent and not busy', () => {
+    const { rerender } = render(<PendingRegion mode="local" identity="a/balances" pending label="Loading balances…" />);
+    expect(screen.getByText('Loading balances…', { selector: 'p' }).closest('[aria-busy]')).toHaveAttribute('aria-busy', 'true');
+    rerender(<PendingRegion mode="local" identity="a/balances" pending={false} refreshing label="Loading balances…"><button>View balances</button></PendingRegion>);
+    const button = screen.getByRole('button', { name: 'View balances' });
+    expect(button.closest('[aria-busy]')).toHaveAttribute('aria-busy', 'false');
+    expect(button.closest('[inert], [data-retained="true"]')).toBeNull();
+    expect(button).toBeEnabled();
     expect(screen.getByRole('status')).toBeEmptyDOMElement();
     expect(screen.queryByTestId('page-cursor')).not.toBeInTheDocument();
   });
