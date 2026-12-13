@@ -47,9 +47,17 @@ const RetainedBody = styled.div({
       '& :is(svg, span[aria-hidden="true"]:empty)': { color: theme.color.borderStrong },
       '& :is(th, td, hr)': { borderColor: theme.color.bgSoft },
     },
+    '@media (forced-colors: active)': {
+      '& span[aria-hidden="true"]:empty': { outline: 'thin dashed CanvasText', outlineOffset: theme.space[1] },
+    },
   },
 });
-const LocalStatus = styled.p({ margin: 0 });
+const LocalStatus = styled.p({
+  margin: 0,
+  minBlockSize: '1lh',
+  color: theme.color.textMuted,
+  fontSize: theme.textSize.sm,
+});
 const PageBusyContext = createContext(false);
 const EMPTY_LOCAL_REGION_IDENTITY = 'empty-local-region';
 
@@ -66,9 +74,8 @@ function LocalRegion({ pending, label, children, refreshing = false }: Extract<P
   const retained = pending && hasSnapshot.current;
   return (
     <Frame data-testid="local-region">
-      <VisuallyHidden role="status" aria-live="polite" aria-atomic="true">{pending && !pageBusy ? label : ''}</VisuallyHidden>
+      <LocalStatus role="status" aria-live="polite" aria-atomic="true">{pending && !pageBusy ? label : ''}</LocalStatus>
       <div aria-busy={pending || refreshing}>
-        {pending && !retained && <LocalStatus aria-hidden="true">{label}</LocalStatus>}
         <RetainedBody inert={pending} data-retained={retained}>
           {pending ? snapshot.current : children}
         </RetainedBody>

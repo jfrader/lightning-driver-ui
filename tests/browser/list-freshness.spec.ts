@@ -1,3 +1,4 @@
+import { vars } from '@jfrader/tokens/vars';
 import { expect, test } from '@playwright/test';
 import { FIXTURE_NOW, fixture, installSyntheticApi, operation, unresolvedOperation } from './synthetic-api';
 
@@ -92,10 +93,22 @@ for (const { theme, expired } of ['dark', 'light'].flatMap(theme => [false, true
     await expect(oldRow).toBeVisible();
     const region = page.getByTestId('local-region').filter({ has: page.locator(`a[href*="${oldHash}"]`) });
     const observed = await region.getByText(/^Observed /).getAttribute('title');
+    const loading = page.getByText('Loading payments…', { exact: true });
+    await expect(loading).toHaveCount(0);
+    const snapshotTop = () => region.evaluate(root =>
+      root.querySelector('[data-retained]')!.getBoundingClientRect().top - root.getBoundingClientRect().top);
+    const settledTop = await snapshotTop();
     const settled = await region.locator('[data-retained="false"]').evaluate(measureSnapshot);
-    const marker = region.getByText('Succeeded', { exact: true }).locator('[aria-hidden="true"]');
-    const markerColor = () => marker.evaluate(el => getComputedStyle(el).backgroundColor.match(/\d+/g)!.map(Number));
-    const settledMarker = await markerColor();
+    const marker = page.getByTestId('local-region').getByText('Succeeded', { exact: true }).locator('[aria-hidden="true"]');
+    const mutedChrome = await region.evaluate((root, token) => {
+      const probe = document.createElement('span');
+      probe.style.color = token;
+      root.append(probe);
+      const color = getComputedStyle(probe).color;
+      probe.remove();
+      return color;
+    }, vars.color.borderStrong);
+    await expect(marker).not.toHaveCSS('background-color', mutedChrome);
     await page.getByRole('button', { name: 'Next page' }).dblclick();
     await expect.poll(() => nextReads).toBe(1);
     const retained = region.locator('[data-retained="true"]');
@@ -109,20 +122,32 @@ for (const { theme, expired } of ['dark', 'light'].flatMap(theme => [false, true
       expect(contrast, text).toBeGreaterThanOrEqual(4.5);
     }
     await expect(marker).toBeVisible();
-    const retainedMarker = await markerColor();
-    const channelChanges = settledMarker.map((channel, i) => Math.abs(channel - retainedMarker[i]));
-    expect(Math.min(...channelChanges)).toBeGreaterThanOrEqual(64);
+    await expect(marker).toHaveCSS('background-color', mutedChrome);
     await expect(region.getByRole('status').filter({ hasText: 'Loading payments…' })).toHaveCount(1);
+    await expect(loading).toBeVisible();
+    await expect(loading).toHaveAttribute('aria-live', 'polite');
+    await expect(loading).toHaveCSS('clip', 'auto');
+    await expect(loading).toHaveCSS('clip-path', 'none');
+    await expect(loading).toBeInViewport({ ratio: 1 });
+    expect(await loading.evaluate(el => el.clientWidth >= el.scrollWidth && el.clientHeight >= el.scrollHeight)).toBe(true);
+    expect(await snapshotTop()).toBe(settledTop);
+    const [label] = await loading.evaluate(measureSnapshot);
+    expect(label.opacity).toBe(1);
+    expect(label.contrast).toBeGreaterThanOrEqual(4.5);
     await expect(page.getByTestId('page-cursor')).toHaveCount(0);
     // Keyboard activation cannot reach the retained pager or row; navigation outside it stays usable.
     await page.keyboard.press('Tab');
     expect(await retained.evaluate(el => el.contains(document.activeElement))).toBe(false);
     expect(nextReads).toBe(1);
     await page.emulateMedia({ forcedColors: 'active' });
+    await expect(loading).toBeVisible();
+    const [forcedLabel] = await loading.evaluate(measureSnapshot);
+    expect(forcedLabel.contrast).toBeGreaterThanOrEqual(4.5);
     await expect(retained).toHaveCSS('opacity', '1');
-    expect(await markerColor()).toEqual(settledMarker);
+    await expect(marker).toBeVisible();
+    await expect(marker).toHaveCSS('outline-style', 'dashed');
+    await expect(marker).not.toHaveCSS('outline-width', '0px');
     await expect(page.getByTestId('page-cursor')).toHaveCount(0);
-    await page.emulateMedia({ forcedColors: 'none' });
     release();
     if (expired) {
       await expect(page.getByText('This list expired')).toBeVisible();
@@ -135,6 +160,9 @@ for (const { theme, expired } of ['dark', 'light'].flatMap(theme => [false, true
     }
     await expect(page.getByTestId('page-cursor')).toHaveCount(0);
     await expect(page.locator('[data-retained="true"]')).toHaveCount(0);
+    await expect(loading).toHaveCount(0);
+    await expect(marker).toBeVisible();
+    await expect(marker).not.toHaveCSS('outline-style', 'dashed');
   });
 }
 

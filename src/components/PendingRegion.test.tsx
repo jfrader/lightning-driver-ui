@@ -39,7 +39,7 @@ describe('local pending region', () => {
   it.each([false, null, undefined, '', 0])('retains a legitimately falsy settled snapshot (%s) rather than inventing an empty-region fallback', children => {
     const { rerender } = render(<PendingRegion mode="local" identity="a/list" pending={false} label="Loading payments…">{children}</PendingRegion>);
     rerender(<PendingRegion mode="local" identity="a/list" pending label="Loading payments…" />);
-    expect(screen.queryByText('Loading payments…', { selector: 'p' })).not.toBeInTheDocument();
+    expect(screen.getByText('Loading payments…')).toBe(screen.getByRole('status'));
     expect(screen.getByRole('status')).toHaveTextContent('Loading payments…');
     expect(screen.getByTestId('local-region').querySelector('[data-retained="true"]')).not.toBeNull();
   });
@@ -65,17 +65,21 @@ describe('local pending region', () => {
   it('retains a same-region snapshot inert and dimmed, scopes its announcement, then replaces it', () => {
     const view = (pending: boolean, text = 'Observed at noon') => <><a href="/nodes">Leave</a><PendingRegion mode="local" identity="node-a/payments" pending={pending} label="Loading payments…">{!pending && <button>{text}</button>}</PendingRegion></>;
     const { rerender } = render(view(false));
+    const status = screen.getByRole('status');
+    expect(status).toBeEmptyDOMElement();
     rerender(view(true));
     const retained = screen.getByText('Observed at noon');
     expect(retained.closest('[inert]')).not.toBeNull();
     expect(retained.closest('[data-retained="true"]')).not.toBeNull();
-    expect(screen.getByRole('status')).toHaveTextContent('Loading payments…');
+    expect(screen.getByText('Loading payments…')).toBe(status);
+    expect(status).toHaveAttribute('aria-live', 'polite');
     expect(screen.getByRole('status').closest('[aria-busy="true"]')).toBeNull();
     expect(screen.getByRole('link', { name: 'Leave' }).closest('[inert]')).toBeNull();
     expect(screen.queryByTestId('page-cursor')).not.toBeInTheDocument();
     rerender(view(false, 'Replacement observation'));
     expect(screen.queryByText('Observed at noon')).not.toBeInTheDocument();
     expect(screen.getByText('Replacement observation').closest('[inert]')).toBeNull();
+    expect(screen.getByRole('status')).toBe(status);
     expect(screen.getByRole('status')).toBeEmptyDOMElement();
   });
 
