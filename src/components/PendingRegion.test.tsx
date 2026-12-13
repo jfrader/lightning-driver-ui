@@ -1,7 +1,6 @@
 import { base } from '@jfrader/tokens';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { LOCAL_RETAINED_OPACITY } from '../config';
 import { PendingRegion } from './PendingRegion';
 
 describe('page pending region', () => {
@@ -44,7 +43,7 @@ describe('local pending region', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Loading payments…');
     expect(screen.getByTestId('local-region').querySelector('[data-retained="true"]')).not.toBeNull();
   });
-  it('preserves the error colour while dimming a retained snapshot', ({ onTestFinished }) => {
+  it('preserves the error colour in a retained snapshot', ({ onTestFinished }) => {
     const style = document.createElement('style');
     style.textContent = `.payment-error { color: ${base.color.dangerText}; }`;
     document.head.prepend(style);
@@ -52,7 +51,7 @@ describe('local pending region', () => {
     const { rerender } = render(<PendingRegion mode="local" identity="a/list" pending={false} label="Loading payments…"><span className="payment-error">Payment failed</span></PendingRegion>);
     rerender(<PendingRegion mode="local" identity="a/list" pending label="Loading payments…" />);
     const error = screen.getByText('Payment failed');
-    expect(error.closest('[data-retained="true"]')).toHaveStyle({ opacity: LOCAL_RETAINED_OPACITY });
+    expect(error.closest('[data-retained="true"]')).not.toBeNull();
     expect(error).toHaveStyle({ color: base.color.dangerText });
   });
 

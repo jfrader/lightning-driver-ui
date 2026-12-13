@@ -35,6 +35,36 @@ for (const scope of [
   });
 }
 
+// Axe skips inert descendants. Measure each rendered text node against its composited backdrop.
+function measureSnapshot(root: Element) {
+  const rgba = (value: string) => value.match(/[\d.]+/g)!.map(Number);
+  const luminance = (rgb: number[]) => rgb.map(value => value / 255)
+    .map(value => value <= .04045 ? value / 12.92 : ((value + .055) / 1.055) ** 2.4)
+    .reduce((sum, value, index) => sum + value * [.2126, .7152, .0722][index], 0);
+  const over = (foreground: number[], background: number[]) => {
+    const alpha = foreground[3] ?? 1;
+    return background.map((value, index) => foreground[index] * alpha + value * (1 - alpha));
+  };
+  const surfaces = [];
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const text = node.textContent?.trim();
+    const element = node.parentElement!;
+    if (!text || !element.checkVisibility({ visibilityProperty: true })) continue;
+    const ancestors: Element[] = [];
+    let opacity = 1;
+    for (let cursor: Element | null = element; cursor; cursor = cursor.parentElement) {
+      ancestors.unshift(cursor);
+      if (root.contains(cursor)) opacity *= Number(getComputedStyle(cursor).opacity);
+    }
+    const background = ancestors.reduce((bg, ancestor) => over(rgba(getComputedStyle(ancestor).backgroundColor), bg), [255, 255, 255]);
+    const color = getComputedStyle(element).color;
+    const pair = [luminance(over(rgba(color), background)), luminance(background)].sort((a, b) => a - b);
+    surfaces.push({ text, color, opacity, contrast: (pair[1] + .05) / (pair[0] + .05) });
+  }
+  return surfaces;
+}
+
 for (const { theme, expired } of ['dark', 'light'].flatMap(theme => [false, true].map(expired => ({ theme, expired })))) {
   test(`pagination retains the previous observation inert until replacement or expiry (${theme}, expired: ${expired})`, async ({ page }) => {
     await installSyntheticApi(page);
@@ -62,42 +92,26 @@ for (const { theme, expired } of ['dark', 'light'].flatMap(theme => [false, true
     await expect(oldRow).toBeVisible();
     const region = page.getByTestId('local-region').filter({ has: page.locator(`a[href*="${oldHash}"]`) });
     const observed = await region.getByText(/^Observed /).getAttribute('title');
+    const settled = await region.locator('[data-retained="false"]').evaluate(measureSnapshot);
+    const marker = region.getByText('Succeeded', { exact: true }).locator('[aria-hidden="true"]');
+    const markerColor = () => marker.evaluate(el => getComputedStyle(el).backgroundColor.match(/\d+/g)!.map(Number));
+    const settledMarker = await markerColor();
     await page.getByRole('button', { name: 'Next page' }).dblclick();
     await expect.poll(() => nextReads).toBe(1);
     const retained = region.locator('[data-retained="true"]');
     await expect(retained).toHaveAttribute('inert', '');
     await expect(retained.getByText(/^Observed /)).toHaveAttribute('title', observed!);
-    const opacity = Number(await retained.evaluate(el => getComputedStyle(el).opacity));
-    expect(opacity).toBeGreaterThanOrEqual(.6);
-    expect(opacity).toBeLessThanOrEqual(.7);
-    for (const text of [retained.getByText('Succeeded', { exact: true }), retained.getByText(/^Observed /)]) {
-      // Axe excludes inert descendants; composite their rendered foreground and backdrop instead.
-      const contrast = await text.evaluate(element => {
-        const rgba = (value: string) => value.match(/[\d.]+/g)!.map(Number);
-        const over = (foreground: number[], background: number[], alpha = foreground[3] ?? 1) =>
-          background.map((value, index) => foreground[index] * alpha + value * (1 - alpha));
-        const backdrop = (element: Element | null) => {
-          const ancestors: Element[] = [];
-          for (let cursor = element; cursor; cursor = cursor.parentElement) ancestors.unshift(cursor);
-          return ancestors.reduce((background, ancestor) => over(rgba(getComputedStyle(ancestor).backgroundColor), background), [255, 255, 255]);
-        };
-        const retained = element.closest('[data-retained="true"]')!;
-        const canvas = backdrop(retained.parentElement);
-        const background = backdrop(element);
-        let opacity = 1;
-        for (let cursor: Element | null = element; cursor; cursor = cursor.parentElement) {
-          opacity *= Number(getComputedStyle(cursor).opacity);
-          if (cursor === retained) break;
-        }
-        const foreground = over(rgba(getComputedStyle(element).color), background);
-        const luminance = (rgb: number[]) => rgb.map(value => value / 255)
-          .map(value => value <= .04045 ? value / 12.92 : ((value + .055) / 1.055) ** 2.4)
-          .reduce((sum, value, index) => sum + value * [.2126, .7152, .0722][index], 0);
-        const pair = [luminance(over(foreground, canvas, opacity)), luminance(over(background, canvas, opacity))].sort((a, b) => a - b);
-        return (pair[1] + .05) / (pair[0] + .05);
-      });
-      expect(contrast).toBeGreaterThanOrEqual(4.5);
+    const surfaces = await retained.evaluate(measureSnapshot);
+    expect(surfaces.map(surface => surface.text)).toEqual(expect.arrayContaining(['Succeeded', expect.stringMatching(/^Observed /)]));
+    expect(surfaces.map(({ text, color }) => ({ text, color }))).toEqual(settled.map(({ text, color }) => ({ text, color })));
+    for (const { text, opacity, contrast } of surfaces) {
+      expect(opacity, text).toBe(1);
+      expect(contrast, text).toBeGreaterThanOrEqual(4.5);
     }
+    await expect(marker).toBeVisible();
+    const retainedMarker = await markerColor();
+    const channelChanges = settledMarker.map((channel, i) => Math.abs(channel - retainedMarker[i]));
+    expect(Math.min(...channelChanges)).toBeGreaterThanOrEqual(64);
     await expect(region.getByRole('status').filter({ hasText: 'Loading payments…' })).toHaveCount(1);
     await expect(page.getByTestId('page-cursor')).toHaveCount(0);
     // Keyboard activation cannot reach the retained pager or row; navigation outside it stays usable.
@@ -106,6 +120,7 @@ for (const { theme, expired } of ['dark', 'light'].flatMap(theme => [false, true
     expect(nextReads).toBe(1);
     await page.emulateMedia({ forcedColors: 'active' });
     await expect(retained).toHaveCSS('opacity', '1');
+    expect(await markerColor()).toEqual(settledMarker);
     await expect(page.getByTestId('page-cursor')).toHaveCount(0);
     await page.emulateMedia({ forcedColors: 'none' });
     release();

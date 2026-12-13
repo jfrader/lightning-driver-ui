@@ -2,7 +2,7 @@ import { createContext, useContext, useLayoutEffect, useRef, useState, type Reac
 import { keyframes } from '@emotion/react';
 import { styled } from '@jfrader/ui';
 import { vars as theme } from '@jfrader/tokens/vars';
-import { LOCAL_RETAINED_OPACITY, PAGE_BODY_FADE_MS, REDUCED_MOTION_MEDIA, REDUCED_MOTION_QUERY } from '../config';
+import { PAGE_BODY_FADE_MS, REDUCED_MOTION_MEDIA, REDUCED_MOTION_QUERY } from '../config';
 import { useMediaQuery } from '../lib/use-media-query';
 import { VisuallyHidden } from './VisuallyHidden';
 
@@ -37,9 +37,16 @@ export function PendingRegion(props: PendingRegionProps) {
 
 const RetainedBody = styled.div({
   '&[data-retained="true"]': {
-    opacity: LOCAL_RETAINED_OPACITY,
     pointerEvents: 'none',
-    '@media (forced-colors: active)': { opacity: 1 },
+    '& :disabled': { opacity: 1 },
+    '@media (forced-colors: none)': {
+      '--ui-color-surface': theme.color.bg,
+      '--ui-color-surface-raised': theme.color.bg,
+      '--ui-color-border': theme.color.borderSubtle,
+      '--ui-color-border-control': theme.color.borderSubtle,
+      '& :is(svg, span[aria-hidden="true"]:empty)': { color: theme.color.borderStrong },
+      '& :is(th, td, hr)': { borderColor: theme.color.bgSoft },
+    },
   },
 });
 const LocalStatus = styled.p({ margin: 0 });
