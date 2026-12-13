@@ -103,8 +103,13 @@ for (const locale of ['en-US', 'de-DE']) test.describe(locale, () => {
     const heading = page.getByRole('heading', { name: 'Payments', exact: true });
     await expect(heading).toBeVisible();
     const action = page.getByRole('button', { name: 'Pay invoice', exact: true });
-    await expectRole(action, 'accent', 'backgroundColor');
-    await expectRole(action, 'accent-contrast');
+    // Target: strong neutral primary fill (docs/design/tokens-motion.md:106).
+    await expect(action).toBeVisible();
+    await action.evaluate(element => element.setAttribute('data-contrast', 'rendered/primary-action'));
+    const [label] = await action.evaluateAll(readContrastSamples);
+    const [fill, ...surface] = label.backgrounds[0];
+    expect(evaluateContrast({ ...label, foreground: fill, backgrounds: [surface] }).ratio).toBeGreaterThan(1);
+    expect(evaluateContrast(label).ratio).toBeGreaterThanOrEqual(4.5);
     const rows = page.locator(':is(tr, li):has([data-row-primary])');
     const selected = rows.filter({ has: page.locator('[aria-current="page"]') });
     await expectRole(selected, 'accent-soft', 'backgroundColor');
@@ -124,6 +129,7 @@ for (const locale of ['en-US', 'de-DE']) test.describe(locale, () => {
     expect(await warningMarker.evaluate(element => [element.clientWidth, element.clientHeight])).toEqual(markerSize);
     await warningMarker.evaluate(element => element.setAttribute('aria-hidden', 'true'));
     const link = selected.locator('[data-row-primary]');
+    await expect(link).not.toHaveCSS('background-color', await action.evaluate(element => getComputedStyle(element).backgroundColor));
     await link.focus();
     await expect(link).toHaveCSS('outline', /solid 2px/);
     await expect(link).toHaveCSS('outline-offset', '2px');
