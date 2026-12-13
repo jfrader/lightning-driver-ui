@@ -52,6 +52,7 @@ for (const width of [390, 1440]) {
       await expect(receipt).toBeVisible();
       expect(await receipt.evaluate(element => element.parentElement?.firstElementChild === element)).toBe(true);
       const state = receipt.getByText(kind === 'create_invoice' ? 'Unpaid' : 'Created', { exact: true });
+      await expect(state).toHaveAttribute('data-app-status', kind === 'create_invoice' ? 'info' : 'success');
       const created = receipt.getByText(/^Created /);
       const payload = kind === 'create_invoice' ? fixture('create_invoice_result').bolt11 : fixture('new_address_result').address;
       const field = receipt.getByRole('region', { name: kind === 'create_invoice' ? 'Invoice value' : 'Address value', exact: true });
@@ -137,6 +138,8 @@ for (const width of [390, 1440]) {
       const receipt = page.getByRole('region', { name: 'Invoice receipt' });
       const label = { paid: 'Paid', expired: 'Expired', canceled: 'Canceled', unknown: 'State unknown', missing: 'Unpaid' }[state];
       await expect(receipt.getByText(label, { exact: true })).toBeVisible();
+      const tone = { paid: 'success', expired: 'unknown', canceled: 'unknown', unknown: 'unknown', missing: 'info' }[state];
+      await expect(receipt.getByText(label, { exact: true })).toHaveAttribute('data-app-status', tone);
       await expect(receipt.getByText('Succeeded', { exact: true })).toHaveCount(0);
       if (state === 'paid' && process.env.LOCAL_RESULT_SHOTS && test.info().project.name === 'phone-390') {
         await page.screenshot({ path: `${process.env.LOCAL_RESULT_SHOTS}/paid-invoice-${width}.png` });
@@ -226,19 +229,17 @@ for (const kind of ['create_invoice', 'new_address'] as const) {
     expect(dimensions.fullHeight).toBeGreaterThan(dimensions.height);
     expect(dimensions.fullWidth).toBeLessThanOrEqual(dimensions.width + 1);
     await expect(copy).toBeVisible();
-    await expect.poll(async () => {
-      const box = await copy.boundingBox();
-      return box !== null && box.y >= 0 && box.y + box.height <= 844;
-    }).toBe(true);
     const body = dialog.locator('[data-ui="bottom-sheet-body"]');
     const visibleTargets = [copy, receipt.getByText(kind === 'create_invoice' ? 'Unpaid' : 'Created', { exact: true }), receipt.getByText(/^Created /)];
     if (kind === 'create_invoice') visibleTargets.push(receipt.getByText('2,500 sat', { exact: true }), receipt.getByText(/^Expires /));
-    for (const target of visibleTargets) {
-      const box = await target.boundingBox();
-      if (!box) throw new Error('Missing receipt content');
-      expect(box.y).toBeGreaterThanOrEqual(0);
-      expect(box.y + box.height).toBeLessThanOrEqual(844);
-    }
+    await expect(async () => {
+      for (const target of visibleTargets) {
+        const box = await target.boundingBox();
+        if (!box) throw new Error('Missing receipt content');
+        expect(box.y).toBeGreaterThanOrEqual(0);
+        expect(box.y + box.height).toBeLessThanOrEqual(844);
+      }
+    }).toPass({ timeout: 5000 });
     expect(await body.evaluate(element => element.scrollTop)).toBe(0);
     expect(await body.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
     await copy.click();

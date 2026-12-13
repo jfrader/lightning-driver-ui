@@ -4,10 +4,10 @@ import type { StateLabel } from '../display/StateWord';
 
 /** The direction carries the sign; amounts are shown without + or − (screens spec §2.2). */
 export const DIRECTION: Record<Transaction['direction'], StateLabel> = {
-  incoming: { label: 'Received', tone: 'quiet' },
-  outgoing: { label: 'Sent', tone: 'quiet' },
-  self: { label: 'To own wallet', tone: 'quiet' },
-  unknown: { label: 'Direction unknown', tone: 'warning' },
+  incoming: { label: 'Received', tone: 'info' },
+  outgoing: { label: 'Sent', tone: 'info' },
+  self: { label: 'To own wallet', tone: 'info' },
+  unknown: { label: 'Direction unknown', tone: 'unknown' },
 };
 
 /**
@@ -17,8 +17,8 @@ export const DIRECTION: Record<Transaction['direction'], StateLabel> = {
 export function confirmationsLabel(confirmations: string | null): StateLabel | null {
   if (confirmations === null) return null;
   const count = parseWireDecimal(confirmations);
-  if (count === 0n) return { label: 'Unconfirmed', tone: 'info' };
-  return { label: `${formatInteger(count)} ${count === 1n ? 'confirmation' : 'confirmations'}`, tone: 'quiet' };
+  if (count === 0n) return { label: 'Unconfirmed', tone: 'warning' };
+  return { label: `${formatInteger(count)} ${count === 1n ? 'confirmation' : 'confirmations'}`, tone: 'info' };
 }
 
 /** Block cell: the height, `Not in a block` for an unconfirmed transaction, or `null` when not reported. */

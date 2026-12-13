@@ -7,10 +7,10 @@ import type { StateLabel } from '../display/StateWord';
 export const INVOICE_STATE: Record<InvoiceState, StateLabel> = {
   unpaid: { label: 'Unpaid', tone: 'info' },
   accepted: { label: 'Accepted, not settled', tone: 'info' },
-  paid: { label: 'Paid', tone: 'quiet' },
-  expired: { label: 'Expired', tone: 'quiet' },
-  canceled: { label: 'Canceled', tone: 'quiet' },
-  unknown: { label: 'State unknown', tone: 'warning' },
+  paid: { label: 'Paid', tone: 'success' },
+  expired: { label: 'Expired', tone: 'unknown' },
+  canceled: { label: 'Canceled', tone: 'unknown' },
+  unknown: { label: 'State unknown', tone: 'unknown' },
 };
 
 export const INVOICE_STATE_LABEL = labelsOf(INVOICE_STATE);

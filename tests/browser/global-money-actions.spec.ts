@@ -168,6 +168,7 @@ for (const width of [390, 1440]) {
       await page.keyboard.press('Enter');
       const popover = page.getByRole('dialog', { name: 'Operations', exact: true });
       await expect(popover.getByText('Outcome unknown', { exact: true })).toBeVisible();
+      await expect(popover.getByText('Outcome unknown', { exact: true })).toHaveAttribute('data-app-status', 'unknown');
       const operation = popover.getByRole('link', { name: 'Pay invoice', exact: true });
       await expect(operation).toHaveAttribute('href', `/nodes/lnd-lab/operations/${UNRESOLVED_OPERATION_ID}`);
       await expect(page).toHaveURL('/nodes/lnd-lab/payments?sort=amount');

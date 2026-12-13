@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
-import { Flex, Pill, styled } from '@jfrader/ui';
+import { Flex, styled } from '@jfrader/ui';
+import { StateWord } from '../../display/StateWord';
 import { Mono } from '../../../components/text';
 import type { DecodedInvoice, Operation } from '../../../api/types';
 import { WorkLayout } from '../../../components/WorkLayout';
@@ -47,7 +48,7 @@ interface ReviewFrameProps {
 function ReviewExpiry({ at }: { at: string }) {
   const now = useDeadlineNow(at);
   return <>
-    <Pill tone="neutral">{isPast(at, now) ? 'Expired' : 'Not sent'}</Pill>
+    <StateWord state={isPast(at, now) ? { label: 'Expired', tone: 'unknown' } : { label: 'Not sent', tone: 'warning' }} />
     <Expiry>expires <Mono>{formatClockTime(at)}</Mono> UTC</Expiry>
   </>;
 }

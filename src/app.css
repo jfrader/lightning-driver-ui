@@ -52,6 +52,11 @@ html[data-theme='light'] {
   border-top: 2px solid currentColor;
 }
 
+:is(tr, li):has([data-row-primary][aria-current='page']) {
+  background-color: var(--ui-color-accent-soft);
+  box-shadow: inset 3px 0 var(--ui-color-accent);
+}
+
 /* Opt-in for app controls; shared controls already consume this focus token and geometry. */
 .app-focus:focus-visible {
   outline: 2px solid var(--ui-color-focus-ring);
@@ -60,6 +65,10 @@ html[data-theme='light'] {
 
 @media (forced-colors: active) {
   .app-focus:focus-visible { outline-color: Highlight; }
+  :is(tr, li):has([data-row-primary][aria-current='page']) {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
 }
 
 /*

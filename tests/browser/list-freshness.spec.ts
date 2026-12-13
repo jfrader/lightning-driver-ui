@@ -258,9 +258,11 @@ test('the active operation list polls but archived cursor pages do not', async (
   });
   await page.goto('/nodes/lnd-lab/operations');
   await expect(page.getByText('Outcome unknown', { exact: true }).filter({ visible: true })).toBeVisible();
+  await expect(page.getByText('Outcome unknown', { exact: true }).filter({ visible: true })).toHaveAttribute('data-app-status', 'unknown');
   succeeded = true;
   await page.clock.fastForward(fixture('public_policy').operation_poll_seconds * 1000);
   await expect(page.getByText('Paid', { exact: true })).toBeVisible();
+  await expect(page.getByText('Paid', { exact: true })).toHaveAttribute('data-app-status', 'success');
   await page.goto('/nodes/lnd-lab/operations?cursor=archive');
   await expect(page.getByText('Paid', { exact: true })).toBeVisible();
   expect(archiveReads).toBe(1);

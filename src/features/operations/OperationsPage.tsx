@@ -1,4 +1,5 @@
-import { Flex, Pill } from '@jfrader/ui';
+import { Flex } from '@jfrader/ui';
+import { StateWord } from '../display/StateWord';
 import { Muted } from '../../components/text';
 import { getRouteApi } from '@tanstack/react-router';
 import { useOperationList } from './use-operation-list';
@@ -28,11 +29,6 @@ function ActionLink({ operation }: { operation: Operation }) {
   );
 }
 
-function OutcomePill({ operation }: { operation: Operation }) {
-  const outcome = outcomeLabel(operation);
-  return <Pill tone={outcome.tone}>{outcome.label}</Pill>;
-}
-
 function columns(): ResourceColumn<Operation>[] {
   return [
     {
@@ -42,7 +38,7 @@ function columns(): ResourceColumn<Operation>[] {
       cell: (operation) => <ListTime at={operation.created_at} />,
     },
     { id: 'kind', header: 'Action', cell: (operation) => <ActionLink operation={operation} /> },
-    { id: 'state', header: 'State', cell: (operation) => <OutcomePill operation={operation} /> },
+    { id: 'state', header: 'State', cell: (operation) => <StateWord state={outcomeLabel(operation)} /> },
     { id: 'stage', header: 'Stage', cell: (operation) => <Muted size="xs">{OPERATION_STAGE[operation.stage]}</Muted> },
     { id: 'amount', header: 'Amount', numeric: true, cell: (operation) => <OperationAmount operation={operation} /> },
   ];
@@ -53,7 +49,7 @@ function OperationRow({ operation }: { operation: Operation }) {
     <RowBody>
       <RowLine align="center">
         <ActionLink operation={operation} />
-        <OutcomePill operation={operation} />
+        <StateWord state={outcomeLabel(operation)} />
       </RowLine>
       <RowLine align="center">
         <OperationAmount operation={operation} />

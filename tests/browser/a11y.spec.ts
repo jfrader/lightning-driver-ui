@@ -104,11 +104,11 @@ test.describe('forced colors', () => {
     expect(ring).not.toBe('none');
   });
 
-  test('colour keys and state markers keep their fill, beside their words', async ({ page }) => {
+  test('colour keys retain fill and success markers use system ink beside their words', async ({ page }) => {
     await page.goto('/nodes/lnd-lab');
     await expect(page.getByText('Confirmed', { exact: true })).toBeVisible();
     await expect(page.getByRole('link', { name: /Open payment/ }).first()).toBeVisible();
-    // Swatches and state markers opt out of forced colors; each keeps its fill and sits beside a word.
+    // Only the four balance keys and chooser readiness swatch retain their original fills.
     const keys = await page.locator('body').evaluate((body) =>
       [...body.querySelectorAll('span')]
         .filter((element) => {
@@ -121,10 +121,23 @@ test.describe('forced colors', () => {
           return { background: getComputedStyle(element).backgroundColor, word: (holder?.textContent ?? '').trim().slice(0, 30) };
         }),
     );
-    // Balance keys (4), the chooser's online marker and the payment state marker.
-    // Desktop also retains the status-strip markers; phone operations use a count pill.
-    expect(keys.length).toBeGreaterThanOrEqual(6);
+    expect(keys).toHaveLength(5);
     expect(keys.filter((key) => key.background === 'rgba(0, 0, 0, 0)' || key.word === '')).toEqual([]);
+    const success = page.locator('[data-app-status="success"]');
+    await expect(success.filter({ hasText: 'Succeeded' })).toBeVisible();
+    if (await page.getByRole('list', { name: 'Node status' }).count()) {
+      await expect(success.filter({ hasText: 'Online' })).toBeVisible();
+    }
+    for (const word of await success.all()) {
+      const marker = word.locator('[data-status-marker]');
+      await expect(marker).toBeVisible();
+      await expect(marker).toHaveCSS('forced-color-adjust', 'auto');
+      await expect(marker).toHaveCSS('border-radius', '50%');
+      await expect(marker).toHaveCSS('border-style', 'solid');
+      await expect(marker).toHaveCSS('border-color', await word.evaluate(element => getComputedStyle(element).color));
+      const interior = await marker.evaluate(element => element.clientWidth);
+      expect(interior).toBeLessThanOrEqual(2);
+    }
   });
 });
 

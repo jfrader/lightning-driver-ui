@@ -4,6 +4,7 @@ import type { Operation } from '../../api/types';
 import { TABLE_MEDIA } from '../../config';
 import { formatAge, formatClockTime } from '../../lib/time';
 import { useNow } from '../../lib/use-now';
+import { NotReported } from '../display/NotReported';
 import { operationSteps, type OperationStep, type StepStatus } from './operation-steps';
 
 const List = styled.ol({ margin: 0, padding: 0, listStyle: 'none' });
@@ -68,15 +69,13 @@ const When = styled.span(({ theme }) => ({
 /** A clock keeps its `time` element and takes the shared machine-value rule. */
 const Clock = styled.time(({ theme }) => ({ ...mono({ theme }), color: theme.color.text }));
 
-const Unrecorded = styled.span(({ theme }) => ({ fontStyle: 'italic', color: theme.color.textSubtle }));
-
 function StepTime({ step }: { step: OperationStep }) {
   const now = useNow();
   const clock = step.at === null ? null : formatClockTime(step.at);
   if (step.at === null || clock === null) {
     return (
       <When>
-        <Unrecorded>{step.missing}</Unrecorded>
+        <NotReported>{step.missing}</NotReported>
       </When>
     );
   }

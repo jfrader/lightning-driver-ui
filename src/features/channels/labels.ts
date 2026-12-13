@@ -4,11 +4,11 @@ import type { StateLabel } from '../display/StateWord';
 
 export const CHANNEL_STATE: Record<ChannelState, StateLabel> = {
   opening: { label: 'Opening', tone: 'info' },
-  active: { label: 'Active', tone: 'quiet' },
-  inactive: { label: 'Inactive', tone: 'warning' },
+  active: { label: 'Active', tone: 'success' },
+  inactive: { label: 'Inactive', tone: 'unknown' },
   closing: { label: 'Closing', tone: 'info' },
-  closed: { label: 'Closed', tone: 'quiet' },
-  unknown: { label: 'State unknown', tone: 'warning' },
+  closed: { label: 'Closed', tone: 'unknown' },
+  unknown: { label: 'State unknown', tone: 'unknown' },
 };
 
 /** Filter labels, from the same vocabulary. */

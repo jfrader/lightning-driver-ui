@@ -101,6 +101,9 @@ test('the operation timeline says what was not recorded or not observed', async 
   await expect(timeline.getByRole('listitem').nth(2)).toContainText('Time not recorded');
   await expect(timeline.getByRole('listitem').nth(4)).toContainText('12:00:30 UTC');
   await expect(timeline.getByRole('listitem').nth(5)).toContainText('Not observed yet');
+  await expect(timeline.getByText('Time not recorded').first()).toHaveCSS('font-style', 'normal');
+  await expect(timeline.getByText('Not observed yet').first()).toHaveCSS('font-style', 'normal');
+  await expect(page.locator('[data-app-status="unknown"]').filter({ hasText: 'Outcome unknown' }).first()).toBeVisible();
 });
 
 test('an unresolved operation offers no retry, payment or confirmation control', async ({ page }) => {

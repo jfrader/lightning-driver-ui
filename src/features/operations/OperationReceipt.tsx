@@ -1,4 +1,4 @@
-import { Pill, styled } from '@jfrader/ui';
+import { styled } from '@jfrader/ui';
 import { useQuery } from '@tanstack/react-query';
 import { invoicesQueryOptions } from '../../api/node-queries';
 import type { Operation } from '../../api/types';
@@ -10,6 +10,7 @@ import { formatAge, formatClockTime } from '../../lib/time';
 import { useNow } from '../../lib/use-now';
 import { INVOICE_STATE } from '../invoices/labels';
 import { StateWord } from '../display/StateWord';
+import { RECEIPT_CREATED } from './labels';
 import { useOperationSheet } from './sheet-context';
 
 const Card = styled.section(({ theme }) => ({
@@ -77,7 +78,7 @@ export function OperationReceipt({ operation }: { operation: Operation }) {
         <Hero>{invoice.params.amount_msat == null ? 'Any amount' : <Amount value={invoice.params.amount_msat} unit="msat" />}</Hero>
       )}
       {invoice?.params.description && <Description>{invoice.params.description}</Description>}
-      {invoice ? <InvoiceReceiptState nodeId={operation.node_id} paymentHash={invoice.result.payment_hash} /> : <Pill tone="neutral">Created</Pill>}
+      {invoice ? <InvoiceReceiptState nodeId={operation.node_id} paymentHash={invoice.result.payment_hash} /> : <StateWord state={RECEIPT_CREATED} />}
       <Dates>
         <ReceiptTime label="Created" at={operation.created_at} />
         {expiresAt && <ReceiptTime label="Expires" at={expiresAt} />}
