@@ -1,5 +1,5 @@
-import { expect, test } from '@playwright/test';
-import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type Page } from '@playwright/test';
+import { scanAccessibility } from './accessibility';
 import { fixture, installSyntheticApi, operation } from './synthetic-api';
 
 const entries = [
@@ -13,6 +13,15 @@ const entries = [
   { page: '', label: 'Send on-chain', action: 'send_onchain', mode: 'send', field: 'Address' },
 ] as const;
 
+async function openEntry(page: Page, entry: typeof entries[number]) {
+  const pathname = `/nodes/lnd-lab${entry.page ? `/${entry.page}` : ''}`;
+  await page.goto(pathname);
+  if (!entry.page && (entry.action === 'new_address' || entry.action === 'send_onchain')) {
+    await page.getByRole('button', { name: 'More actions' }).click();
+  }
+  return pathname;
+}
+
 for (const width of [390, 1440]) {
   test.describe(`money CTAs at ${width}`, () => {
     test.use({ viewport: { width, height: 900 } });
@@ -20,8 +29,7 @@ for (const width of [390, 1440]) {
     for (const entry of entries) {
       test(`${entry.page || 'overview'} / ${entry.label} opens its global step without a route drawer`, async ({ page }) => {
         await installSyntheticApi(page);
-        const pathname = `/nodes/lnd-lab${entry.page ? `/${entry.page}` : ''}`;
-        await page.goto(pathname);
+        const pathname = await openEntry(page, entry);
         await page.getByRole('button', { name: entry.label, exact: true }).click();
         const morph = page.getByRole('dialog', { name: 'Send and receive', exact: true });
         await expect(morph).toBeVisible();
@@ -31,7 +39,7 @@ for (const width of [390, 1440]) {
         await expect(page.locator('[data-ui="morph-surface"]')).toBeVisible();
         await expect(page).toHaveURL((url) => url.pathname === pathname && url.searchParams.get(entry.mode) === '1' && url.searchParams.get('action') === entry.action);
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1)).toBe(true);
-        const accessibility = await new AxeBuilder({ page }).include('[data-ui="morph-surface"]').analyze();
+        const accessibility = await scanAccessibility(page, axe => axe.include('[data-ui="morph-surface"]'));
         expect(accessibility.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
         await page.screenshot({ path: test.info().outputPath(`${entry.page || 'overview'}-${entry.action}-${width}.png`) });
         await morph.getByRole('button', { name: 'Back', exact: true }).click();
@@ -67,7 +75,7 @@ for (const width of [390, 1440]) {
         capabilities: Object.fromEntries(Object.keys(node.capabilities).map(key => [key, { enabled: false, reason: 'permission_denied' }])),
       } }));
       for (const entry of entries) {
-        await page.goto(`/nodes/lnd-lab${entry.page ? `/${entry.page}` : ''}`);
+        await openEntry(page, entry);
         const label = entry.action === 'create_invoice' ? 'Create invoice' : entry.label;
         const button = page.getByRole('button', { name: label, exact: true });
         await expect(button).toBeDisabled();

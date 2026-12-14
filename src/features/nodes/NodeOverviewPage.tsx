@@ -1,57 +1,97 @@
-import { lazy, Suspense } from 'react';
-import { Disclosure } from '../../components/Disclosure';
-import { LocalPending } from '../../components/PendingRegion';
-import { Section } from '../../components/Section';
-import { WorkLayout } from '../../components/WorkLayout';
-import { ASIDE_QUERY } from '../../config';
-import { useMediaQuery } from '../../lib/use-media-query';
-import { AttentionList } from '../overview/AttentionList';
-import { BalanceGroups } from '../overview/BalanceGroups';
-import { NodeContext } from '../overview/NodeContext';
-import { QuickActions } from '../overview/QuickActions';
-import { useCurrentNode } from './use-current-node';
+import { lazy, useContext } from 'react';
+import { Button, Flex, styled } from '@jfrader/ui';
 import { BitcoinOverview } from '../../app/lazy-screens';
+import { Disclosure } from '../../components/Disclosure';
+import { OverlayInvokerContext } from '../../components/overlay-invoker-context';
+import { Section } from '../../components/Section';
+import { TextLink } from '../../components/TextLink';
+import { ASIDE_WIDTH, SHELL_QUERY, STRIP_HEIGHT, TAB_BAR_CLEARANCE, TOUCH_TARGET } from '../../config';
+import { formatInteger } from '../../lib/money';
+import { StateWord } from '../display/StateWord';
+import { AttentionList } from '../overview/AttentionList';
+import { QuickActions } from '../overview/QuickActions';
+import { Widget } from '../overview/Widget';
 import { surfacesFor } from '../shell/nav-model';
+import { useDesktopShell } from '../shell/use-shell-layout';
+import { NODE_STATUS } from './labels';
+import { useCurrentNode } from './use-current-node';
 
-const RecentPayments = lazy(() => import('../overview/RecentPayments').then((module) => ({ default: module.RecentPayments })));
+const BalanceGroups = lazy(() => import('../overview/BalanceGroups').then(m => ({ default: m.BalanceGroups })));
+const ChannelSample = lazy(() => import('../overview/ChannelSample').then(m => ({ default: m.ChannelSample })));
+const FeeRates = lazy(() => import('../overview/FeeRates').then(m => ({ default: m.FeeRates })));
+const FleetHealth = lazy(() => import('../overview/FleetHealth').then(m => ({ default: m.FleetHealth })));
+const NodeContext = lazy(() => import('../overview/NodeContext').then(m => ({ default: m.NodeContext })));
+const PaymentLifecycle = lazy(() => import('../overview/PaymentLifecycle').then(m => ({ default: m.PaymentLifecycle })));
+const RecentActivity = lazy(() => import('../overview/RecentActivity').then(m => ({ default: m.RecentActivity })));
+
+const Overview = styled.div(({ theme }) => ({
+  display: 'flex', flexDirection: 'column', gap: theme.space[2], overflowWrap: 'anywhere',
+  '& a:not([data-ui])': { display: 'inline-flex', alignItems: 'center', minBlockSize: TOUCH_TARGET },
+  [`@media ${SHELL_QUERY}`]: {
+    '& :is(a, button, input, #lifecycle)': { scrollMarginBlockStart: `calc(${STRIP_HEIGHT} + ${TAB_BAR_CLEARANCE})` },
+  },
+}));
+
+const Pair = styled.div(({ theme }) => ({
+  display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', gap: theme.space[6],
+  '& > *': { minInlineSize: 0, flex: `1 1 ${ASIDE_WIDTH}`, overflowWrap: 'anywhere' },
+  '& > :first-child': { flex: `2 1 calc(2 * ${ASIDE_WIDTH} - ${theme.space[6]})` },
+}));
 
 export function NodeOverviewPage() {
   const node = useCurrentNode();
-  return node.kind === 'bitcoin' ? <BitcoinOverview /> : <LightningOverview />;
-}
-
-/** Attention first, balances second, actions third, recent payments fourth; node facts aside. */
-function LightningOverview() {
-  const node = useCurrentNode();
+  const desktop = useDesktopShell();
+  const palette = useContext(OverlayInvokerContext);
+  if (node.kind === 'bitcoin') return <BitcoinOverview />;
   const surfaces = surfacesFor(node);
-  const besideContent = useMediaQuery(ASIDE_QUERY);
-  const context = <NodeContext node={node} />;
+  const operations = surfaces.includes('operations');
   return (
-    <WorkLayout
-      asideLabel="Node details"
-      main={
-        <>
-          {surfaces.includes('operations') && <AttentionList nodeId={node.id} />}
-          <Section title="Balances">
-            <BalanceGroups nodeId={node.id} />
+    <Overview key={node.id}>
+      <Flex wrap align="center" gap="sm">
+        {!desktop && <StateWord state={NODE_STATUS[node.status.status]} />}
+        {!desktop && palette && <Button variant="ghost" size="lg" onClick={palette.openPalette}>Go to</Button>}
+        <QuickActions node={node} />
+      </Flex>
+      {operations && node.unresolved_operation_count !== '0' && (
+        <TextLink to="/nodes/$nodeId/operations" params={{ nodeId: node.id }} search={{ state: 'nonterminal' }}>
+          Unresolved operations: {formatInteger(BigInt(node.unresolved_operation_count))}
+        </TextLink>
+      )}
+      <Section title="Balances">
+        <Widget name="balances"><BalanceGroups nodeId={node.id} /></Widget>
+      </Section>
+      {surfaces.includes('channels') && (
+        <Disclosure value="channels" label="Channel liquidity" unmountClosed>
+          <Widget name="channels"><ChannelSample nodeId={node.id} /></Widget>
+        </Disclosure>
+      )}
+      {operations && <Widget name="attention"><AttentionList nodeId={node.id} /></Widget>}
+      <Pair>
+        <Section title="Recent activity">
+          <Widget name="activity"><RecentActivity node={node} /></Widget>
+        </Section>
+        {(operations || surfaces.includes('payments')) && (
+          <Section title="Payment lifecycle">
+            <Widget name="payment"><PaymentLifecycle node={node} /></Widget>
           </Section>
-          <QuickActions node={node} />
-          {surfaces.includes('payments') && (
-            <Suspense fallback={<Section title="Recent payments"><LocalPending label="Loading recent payments…" /></Section>}>
-              <RecentPayments nodeId={node.id} />
-            </Suspense>
-          )}
-        </>
-      }
-      aside={
-        besideContent ? (
-          context
-        ) : (
-          <Disclosure value="node" label="Node details and policy">
-            {context}
-          </Disclosure>
-        )
-      }
-    />
+        )}
+      </Pair>
+      <Pair>
+        <Flex direction="column" gap="md">
+          <Section title="Fee estimates">
+            <Widget name="fees"><FeeRates node={node} /></Widget>
+          </Section>
+          <Section title="Mempool">
+            Mempool unavailable on this node · <TextLink to="/fleet">Find a Bitcoin node</TextLink>
+          </Section>
+        </Flex>
+        <Section title="Fleet health">
+          <Widget name="fleet"><FleetHealth /></Widget>
+        </Section>
+      </Pair>
+      <Disclosure value="node" label="Node details and policy" unmountClosed>
+        <Widget name="node details"><NodeContext node={node} /></Widget>
+      </Disclosure>
+    </Overview>
   );
 }

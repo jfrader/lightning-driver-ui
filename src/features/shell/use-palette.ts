@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useLocation, useNavigate, useRouter, useSearch } from '@tanstack/react-router';
 import { booleanCodec } from '../../app/search';
 import { useOverlayEntry } from './use-overlay-entry';
@@ -76,5 +76,6 @@ export function usePalette() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [open, setOpen]);
 
-  return { open, setOpen, invoker, recency: recency.current };
+  const actions = useMemo(() => ({ target: invoker, openPalette: () => setOpen(true) }), [setOpen]);
+  return { open, setOpen, invoker: actions, recency: recency.current };
 }

@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { fixture, installSyntheticApi, operation, UNRESOLVED_OPERATION_ID } from './synthetic-api';
 import { doubleText } from './text-size';
-import AxeBuilder from '@axe-core/playwright';
+import { scanAccessibility } from './accessibility';
 
 const root = '/nodes/lnd-lab';
 const cases = [
@@ -27,6 +27,7 @@ test('@layout read-only actions retain complete labels and adjacent reasons at e
     await page.setViewportSize({ width, height: 1000 });
     for (const path of [root, `${root}/peers?selected=${fixture('peers_page').items[0].pubkey}`]) {
       await page.goto(path);
+      if (path === root) await page.getByRole('button', { name: 'More actions' }).click();
       const actions = page.getByRole('button', { name: /^(Pay invoice|Create invoice|New address|Send on-chain|Open channel|Connect peer|Disconnect peer)$/ });
       await expect(actions).toHaveCount(path === root ? 5 : 3);
       await page.evaluate(() => document.fonts.ready);
@@ -67,7 +68,7 @@ test('row links retain their visible label in the accessible name at normal and 
           const name = await link.evaluate(element => element.textContent?.replace(/\s+/g, ' ').trim() ?? '');
           await expect(link).toHaveAccessibleName(name);
         }
-        const result = await new AxeBuilder({ page }).analyze();
+        const result = await scanAccessibility(page);
         expect.soft(result.violations.filter(item => item.impact === 'serious' || item.impact === 'critical'), `${resource} ${width} ${enlarged ? '200%' : '100%'}`).toEqual([]);
       }
     }
@@ -84,7 +85,7 @@ test('channel close keeps accessible destructive-action contrast in both themes'
     await expect(review).toBeVisible();
     for (const hover of [false, true]) {
       if (hover) await review.hover();
-      const result = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
+      const result = await scanAccessibility(page, axe => axe.withTags(['wcag2a', 'wcag2aa', 'wcag21aa']));
       expect.soft(result.violations.filter(item => item.impact === 'serious' || item.impact === 'critical'), `${theme}, hover ${hover}`).toEqual([]);
     }
   }

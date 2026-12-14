@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import AxeBuilder from '@axe-core/playwright';
+import { scanAccessibility } from './accessibility';
 import { fixture, installSyntheticApi, UNRESOLVED_OPERATION_ID } from './synthetic-api';
 import { tabTo } from './support';
 
@@ -85,7 +85,7 @@ for (const width of [390, 1440]) {
         expect(Math.round(box!.height)).toBeGreaterThanOrEqual(width < 1024 ? 44 : 32);
         expect(box!.y + box!.height).toBeLessThanOrEqual(900);
       }
-      const accessibility = await new AxeBuilder({ page }).include('[role="menu"]').analyze();
+      const accessibility = await scanAccessibility(page, axe => axe.include('[role="menu"]'));
       expect(accessibility.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
       await expect(dialog.locator('[role="menuitem"][tabindex="0"]')).toHaveCount(1);
       await page.keyboard.press('ArrowUp');

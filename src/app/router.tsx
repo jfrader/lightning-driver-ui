@@ -67,6 +67,7 @@ import {
   moneySearch,
   enumParam,
   hashParam,
+  operationIdParam,
   pagedSearch,
   pubkeyParam,
   resourceIdParam,
@@ -216,6 +217,10 @@ function operationReview(list: ComponentProps<typeof OperationReviewRoute>['list
 
 const nodeOverviewRoute = createRoute({
   ...node('/'),
+  validateSearch: (search: Record<string, unknown>): { payment?: string; review?: string } => ({
+    payment: hashParam(search.payment),
+    review: operationIdParam(search.review),
+  }),
   component: NodeOverviewPage,
 });
 const watchtowerClientRoute = createRoute({

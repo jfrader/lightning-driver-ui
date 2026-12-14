@@ -67,6 +67,7 @@ test('initial page data keeps the destination header and shell above a decorativ
   await expect(header).toBeVisible();
   const cursor = page.getByTestId('page-cursor');
   await expect(cursor).toBeVisible();
+  await expect(cursor).toHaveCSS('animation-iteration-count', 'infinite');
   await expect(page.getByTestId('page-body')).toHaveAttribute('aria-busy', 'true');
   await expect(page.getByRole('status').filter({ hasText: 'Loading payments…' })).toHaveCount(1);
   expect(await header.evaluate(element => !!element.closest('[inert]'))).toBe(false);
