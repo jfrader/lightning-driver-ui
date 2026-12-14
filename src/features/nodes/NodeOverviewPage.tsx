@@ -52,7 +52,7 @@ export function NodeOverviewPage() {
         {!desktop && palette && <Button variant="ghost" size="lg" onClick={palette.openPalette}>Go to</Button>}
         <QuickActions node={node} />
       </Flex>
-      {operations && node.unresolved_operation_count !== '0' && (
+      {!desktop && operations && node.unresolved_operation_count !== '0' && (
         <TextLink to="/nodes/$nodeId/operations" params={{ nodeId: node.id }} search={{ state: 'nonterminal' }}>
           Unresolved operations: {formatInteger(BigInt(node.unresolved_operation_count))}
         </TextLink>

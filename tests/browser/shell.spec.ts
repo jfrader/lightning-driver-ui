@@ -390,6 +390,67 @@ test('switching theme keeps the route, the unit and the session', async ({ page 
   await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
 });
 
+test.describe('operational header', () => {
+  test.use({ locale: 'de-DE' });
+
+  test('@layout long node context and actions occupy at most two rows', async ({ page }) => {
+    const phone = isPhone(page);
+    await installSyntheticApi(page);
+    const node = fixture('node_lnd');
+    const summary = {
+      ...node, label: 'Frankfurt regional Lightning settlement node for merchant payments',
+      unresolved_operation_count: '1234',
+      status: { ...node.status, stale: true, block_height: '1234567', status: 'auth_error' },
+    };
+    await page.route('**/api/v1/nodes/lnd-lab', route => route.fulfill({ json: summary }));
+    await page.goto('/nodes/lnd-lab');
+    await expect(page.getByRole('heading', { name: 'Balances', exact: true })).toBeVisible();
+    const live = page.getByRole('button', { name: '1 unresolved operation', exact: true });
+    const money = page.getByRole('button', { name: 'Send and receive', exact: true });
+    await expect(live).toBeVisible();
+    await expect(money).toHaveText('Send and receive');
+    const link = page.getByRole('link', { name: 'Unresolved operations: 1.234' });
+    const facts = page.getByRole('list', { name: 'Node status' });
+    if (phone) {
+      await expect(link).toBeVisible();
+    } else {
+      await expect(link).toHaveCount(0);
+      await expect(page.getByRole('complementary').getByText('1.234', { exact: true })).toBeVisible();
+      await expect(facts.getByRole('listitem')).toHaveText(['Writable', /Credentials rejected/, 'Block 1.234.567', /Stale.*Observed.*vor/]);
+    }
+    const items = phone
+      ? [page.getByRole('combobox', { name: 'Node' }), live, money]
+      : [...await facts.getByRole('listitem').all(), live, money,
+        page.getByRole('radiogroup', { name: 'Display unit' }), page.getByRole('button', { name: /Go to/ })];
+    await page.evaluate(() => document.fonts.ready);
+    const boxes = await Promise.all(items.map(item => item.evaluate(element => {
+      const { left, right, top, bottom } = element.getBoundingClientRect();
+      return { left, right, top, bottom };
+    })));
+    const rows = boxes.filter((box, i) => i === 0 || box.top >= boxes[i - 1].bottom);
+    expect(rows.length).toBeLessThanOrEqual(2);
+    for (const [i, box] of boxes.entries()) {
+      if (i && box.top < boxes[i - 1].bottom) expect(box.left).toBeGreaterThanOrEqual(boxes[i - 1].right);
+    }
+    await expectNoHorizontalOverflow(page, 1);
+  });
+});
+
+test('unobserved node reports missing facts without borrowing the last node on More', async ({ page }) => {
+  test.skip(isPhone(page), 'desktop status strip');
+  await installSyntheticApi(page);
+  const node = fixture('node_lnd');
+  await page.route('**/api/v1/nodes/lnd-lab', route => route.fulfill({ json: {
+    ...node, read_only: true, status: { ...node.status, status: 'offline', observed_at: null, block_height: null },
+  } }));
+  await page.goto('/nodes/lnd-lab/payments');
+  const facts = page.getByRole('list', { name: 'Node status' });
+  await expect(facts.getByRole('listitem')).toHaveText(['Read-only', 'Offline', 'Block not reported', 'Never observed']);
+  await page.getByRole('link', { name: 'More', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'More', exact: true })).toBeVisible();
+  await expect(facts).toHaveCount(0);
+});
+
 test('@layout every status strip control shares one height and baseline', async ({ page }) => {
   await installSyntheticApi(page);
   await page.setViewportSize({ width: 1440, height: 900 });

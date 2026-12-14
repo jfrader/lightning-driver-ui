@@ -12,11 +12,12 @@ const List = styled.ul(({ theme }) => ({
   flexWrap: 'wrap',
   alignItems: 'center',
   rowGap: theme.space[1],
+  columnGap: theme.space[3],
   margin: 0,
   padding: 0,
   listStyle: 'none',
-  fontSize: theme.textSize.xs,
-  color: theme.color.textMuted,
+  fontSize: theme.textSize.sm,
+  color: theme.color.text,
   minInlineSize: 0,
 }));
 
@@ -24,28 +25,20 @@ const Fact = styled.li(({ theme }) => ({
   display: 'flex',
   alignItems: 'center',
   gap: theme.space[1],
-  paddingInline: theme.space[2],
-  borderInlineStart: `1px solid ${theme.color.border}`,
   whiteSpace: 'nowrap',
-  '&:first-of-type': { paddingInlineStart: 0, borderInlineStart: 'none' },
+  '&:last-child': { color: theme.color.textMuted },
 }));
-
-const Strong = styled.span(({ theme }) => ({ color: theme.color.text, fontWeight: theme.fontWeight.medium }));
 
 interface StatusFactsProps {
   node: NodeSummary;
-  /** Phone: the observation age only, to keep the status on one line. */
   compact: boolean;
 }
 
-/** Node state in one line beside the chooser, which already carries label and network. */
 export function StatusFacts({ node, compact }: StatusFactsProps) {
   const { status } = node;
   return (
     <List aria-label="Node status">
-      <Fact>
-        <Strong>{accessLabel(node)}</Strong>
-      </Fact>
+      <Fact>{accessLabel(node)}</Fact>
       <Fact>
         <StateWord state={NODE_STATUS[status.status]} />
       </Fact>
@@ -93,7 +86,7 @@ function ObservedFact({ observedAt, stale, compact }: ObservedFactProps) {
             <Mono>{age}</Mono>
           ) : (
             <>
-              <Mono>{clock}</Mono> UTC · {age}
+              <Mono>{clock}</Mono> UTC {age}
             </>
           )}
         </span>

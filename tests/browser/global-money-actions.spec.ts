@@ -46,7 +46,7 @@ for (const width of [390, 1440]) {
   test.describe(`global money actions at ${width}`, () => {
     test.use({ viewport: { width, height: 900 } });
 
-    test('@layout single-row header and grouped money menu support keyboard, back and focus return', async ({ page }) => {
+    test('@layout header actions share a row and support keyboard, back and focus return', async ({ page }) => {
       await installSyntheticApi(page);
       await page.goto('/nodes/lnd-lab');
       const money = page.getByRole('button', { name: 'Send and receive', exact: true });
@@ -56,7 +56,13 @@ for (const width of [390, 1440]) {
       await expect(operations).toBeVisible();
       const boxes = await Promise.all([chooser, operations, money].map((control) => control.boundingBox()));
       expect(boxes.every(Boolean)).toBe(true);
-      const stripBoxes = width < 1024 ? boxes : boxes.slice(1);
+      const stripBoxes = boxes.slice(1);
+      if (width < 1024) {
+        const [node, live] = boxes;
+        expect(node!.height).toBe(48);
+        expect(live!.y).toBeGreaterThanOrEqual(node!.y);
+        expect(live!.y - node!.y).toBeLessThan(2 * node!.height);
+      }
       for (const box of stripBoxes) {
         expect(box!.height).toBe(width < 1024 ? 48 : 32);
         expect(Math.abs(box!.y + box!.height / 2 - (stripBoxes[0]!.y + stripBoxes[0]!.height / 2))).toBeLessThanOrEqual(2);
