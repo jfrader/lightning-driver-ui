@@ -3,6 +3,8 @@ import { useOperationList } from '../operations/use-operation-list';
 import type { Operation } from '../../api/types';
 import { ButtonLink } from '../../components/ButtonLink';
 import { ErrorNotice } from '../../components/ErrorNotice';
+import { LocalPending } from '../../components/PendingRegion';
+import { Stale } from '../display/StateWord';
 import { Section } from '../../components/Section';
 import { isInFlight, NODE_OBSERVED_KINDS } from '../operations/labels';
 import { LastChecked } from '../operations/LastChecked';
@@ -14,8 +16,8 @@ const List = styled.ul(({ theme }) => ({ margin: 0, padding: 0, listStyle: 'none
 
 const Item = styled.li(({ theme }) => ({
   display: 'grid',
-  gap: theme.space[2],
-  paddingBlock: theme.space[3],
+  gap: theme.space[1],
+  paddingBlock: theme.space[2],
   paddingInline: theme.space[4],
   backgroundColor: theme.color.warningSoft,
   border: `1px solid ${theme.color.border}`,
@@ -53,6 +55,7 @@ function title(operation: Operation): string {
 export function AttentionList({ nodeId }: { nodeId: string }) {
   const size = useControlSize();
   const operations = useOperationList(nodeId, { state: 'nonterminal' });
+  if (operations.isPending) return <LocalPending label="Loading attention…" />;
   if (operations.isError && !operations.data) {
     return (
       <Section title="Needs attention">
@@ -63,11 +66,12 @@ export function AttentionList({ nodeId }: { nodeId: string }) {
   const items = (operations.data?.items ?? [])
     .filter((operation) => isInFlight(operation.state))
     .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
-  if (items.length === 0 && !operations.isError) return null;
+  if (items.length === 0 && !operations.isError && !operations.data?.stale) return null;
 
   return (
     <Section title="Needs attention">
       {operations.isError && <ErrorNotice error={operations.error} stale onRetry={() => void operations.refetch()} />}
+      {operations.data?.stale && <Stale />}
       <List>
         {items.map((operation) => {
           const reconciliation = reconciliationSentence(operation);

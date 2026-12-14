@@ -13,7 +13,7 @@ import { ShareSwatch } from '../display/ShareSwatch';
 
 const Grid = styled.div(({ theme }) => ({
   display: 'grid',
-  gap: theme.space[6],
+  gap: theme.space[2],
   [TABLE_MEDIA]: { gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: theme.space[8] },
 }));
 
@@ -35,7 +35,7 @@ const Row = styled.div<{ lead: boolean }>(({ theme, lead }) => ({
   justifyContent: 'space-between',
   flexWrap: 'wrap',
   columnGap: theme.space[3],
-  paddingBlock: theme.space[2],
+  paddingBlock: theme.space[1],
   fontSize: lead ? theme.textSize.xl : theme.textSize.sm,
   fontWeight: lead ? theme.fontWeight.medium : theme.fontWeight.regular,
   borderBlockEnd: `1px solid ${lead ? theme.color.border : theme.color.borderSubtle}`,
@@ -130,7 +130,7 @@ export function BalanceGroups({ nodeId }: { nodeId: string }) {
           );
         })}
       </Grid>
-      <Freshness observedAt={data.observed_at} stale={data.stale} />
+      <Freshness observedAt={data.observed_at} stale={data.stale || balances.isError} />
     </PendingRegion>
   );
 }

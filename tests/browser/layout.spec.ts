@@ -27,6 +27,7 @@ test('@layout read-only actions retain complete labels and adjacent reasons at e
     await page.setViewportSize({ width, height: 1000 });
     for (const path of [root, `${root}/peers?selected=${fixture('peers_page').items[0].pubkey}`]) {
       await page.goto(path);
+      if (path === root) await page.getByRole('button', { name: 'More actions' }).click();
       const actions = page.getByRole('button', { name: /^(Pay invoice|Create invoice|New address|Send on-chain|Open channel|Connect peer|Disconnect peer)$/ });
       await expect(actions).toHaveCount(path === root ? 5 : 3);
       await page.evaluate(() => document.fonts.ready);
