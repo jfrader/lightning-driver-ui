@@ -125,9 +125,10 @@ test.describe('forced colors', () => {
     expect(keys.filter((key) => key.background === 'rgba(0, 0, 0, 0)' || key.word === '')).toEqual([]);
     const success = page.locator('[data-app-status="success"]');
     await expect(success.filter({ hasText: 'Succeeded' })).toBeVisible();
-    if (await page.getByRole('list', { name: 'Node status' }).count()) {
-      await expect(success.filter({ hasText: 'Online' })).toBeVisible();
-    }
+    const strip = page.getByRole('list', { name: 'Node status' });
+    if (await strip.count()) await expect(strip.locator('[data-app-status="success"]').filter({ hasText: 'Online' })).toBeVisible();
+    const fleet = page.getByRole('region', { name: 'Fleet health' });
+    await expect(fleet.locator('[data-app-status="success"]').filter({ hasText: 'Online' })).toBeVisible();
     for (const word of await success.all()) {
       const marker = word.locator('[data-status-marker]');
       await expect(marker).toBeVisible();

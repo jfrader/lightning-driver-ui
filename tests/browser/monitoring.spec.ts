@@ -195,7 +195,7 @@ test('Lightning overview actions and reads agree with unavailable surfaces', asy
   await expect(page.getByRole('heading', { name: 'Balances', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Pay invoice', exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Receive', exact: true })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Recent payments', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'All payments', exact: true })).toHaveCount(0);
   await page.keyboard.press('Control+k');
   const palette = page.getByRole('dialog', { name: 'Go to' });
   for (const name of ['Payments', 'Pay invoice…', 'Unresolved operations']) {

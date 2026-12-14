@@ -25,8 +25,9 @@ export const SESSION_RECHECK_MIN_MS = 1_000;
 // The scaffold's 0.0.0 is a placeholder, not information; hide it until a real build version exists.
 export const APP_VERSION: string | null = __APP_VERSION__ && __APP_VERSION__ !== '0.0.0' ? __APP_VERSION__ : null;
 
-/** Overview shows at most this many of the newest payments; the full list is one link away. */
-export const RECENT_PAYMENTS_LIMIT = 5;
+export const ACTIVITY_LIMIT = 10;
+export const OVERVIEW_SAMPLE_LIMIT = 5;
+export const TREND_LIMIT = 60;
 /** Composition bar heights in px: inline in lists and groups, larger in an inspector. */
 export const SHARE_BAR_HEIGHT = { inline: 8, detail: 14 } as const;
 

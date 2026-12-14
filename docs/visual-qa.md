@@ -16,7 +16,7 @@ Paths below are relative to `/nodes/lnd-lab` unless absolute. `selected` values 
 
 | Surface | Routes / entry | Required states |
 |---|---|---|
-| Lightning overview | node root | populated; loading/error/empty balances, attention and recent payments; expanded node-details disclosure; large balances and fees |
+| Lightning overview | node root, `?payment=<payment_hash>`, `?review=<operation_id>` | independent pending/error/empty/stale reads; partial and truncated activity; attention; payment-only and linked lifecycle; large balances and fees; channel and node disclosures; share details via hover, focus and tap; one-sample and gapped session trends; unsupported mempool; partial fleet with unknown sync; palette focus return |
 | Payments | `/payments`, `?selected=<payment_hash>` | populated, inspector, selected record absent, empty, loading, error, next/first page, expired cursor, truncated snapshot, longest valid amounts |
 | Invoices | `/invoices`, `?selected=<payment_hash>` | same list states; long description; inspector with technical details expanded and complete invoice/hash |
 | On-chain | `/onchain`, `?selected=<txid>` | same list states; inspector with all outputs, long addresses and fees |

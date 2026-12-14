@@ -38,7 +38,7 @@ test('a balance widget loads locally and preserves its observation during refres
   await page.goto('/nodes/lnd-lab');
   const balances = page.getByRole('region', { name: 'Balances', exact: true });
   await expect(balances.getByRole('status')).toHaveText('Loading balances…');
-  await expect(page.getByRole('heading', { name: 'Recent payments' })).toBeVisible();
+  await expect(page.getByRole('link', { name: /Open payment/ })).toBeVisible();
   await expect(page.getByTestId('page-cursor')).toHaveCount(0);
   release();
   await expect(balances.getByText('Local balance', { exact: true })).toBeVisible();

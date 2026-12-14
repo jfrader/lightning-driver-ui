@@ -65,7 +65,7 @@ test('phone keyboard sorting shares URL and exact row order with desktop', async
   await expect(page).toHaveURL('/nodes/lnd-lab/payments?status=succeeded');
   await expect.poll(order).toEqual(hashes([0, 1, 2, 3]));
   await page.goto('/nodes/lnd-lab');
-  await expect(page.getByRole('list', { name: 'Recent payments' })).toBeVisible();
+  await expect(page.getByRole('list', { name: 'Recent activity' })).toBeVisible();
   await expect(sort).toHaveCount(0);
   await page.goto('/nodes/lnd-lab/invoices');
   await expect(page.getByRole('list', { name: 'Invoices' })).toBeVisible();

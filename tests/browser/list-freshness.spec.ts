@@ -193,7 +193,7 @@ test('navigation away from a pending list stays available and a late snapshot ca
   await expect(page.locator('[data-retained="true"]')).toHaveCount(0);
 });
 
-test('overview requests and renders five payments while Payments keeps its normal page size', async ({ page }) => {
+test('overview limits the mixed feed and each source to ten while Payments keeps its normal page size', async ({ page }) => {
   await installSyntheticApi(page);
   const limits: number[] = [];
   const source = fixture('payments_page');
@@ -206,11 +206,14 @@ test('overview requests and renders five payments while Payments keeps its norma
     return route.fulfill({ json: { ...source, node_id: 'lnd-lab', items: available.slice(0, limit), next_cursor: null } });
   });
   await page.goto('/nodes/lnd-lab');
-  await expect(page.getByRole('link', { name: /Open payment/ })).toHaveCount(5);
-  expect(limits).toEqual([5]);
+  const feed = page.getByRole('list', { name: 'Recent activity' });
+  await expect(feed.getByRole('listitem')).toHaveCount(10);
+  await expect(feed.getByRole('link', { name: /Open payment/ }).first()).toBeVisible();
+  await expect(page.getByText(/Partial activity/)).toBeVisible();
+  expect(limits).toEqual([10]);
   await page.getByRole('link', { name: 'All payments', exact: true }).click();
   await expect(page.getByRole('link', { name: /Open payment/ })).toHaveCount(available.length);
-  expect(limits).toEqual([5, 100]);
+  expect(limits).toEqual([10, 100]);
 });
 
 for (const initiallyEmpty of [false, true]) {
@@ -281,6 +284,7 @@ test('list polling pauses while the document is hidden', async ({ page }) => {
   });
   await page.goto('/nodes/lnd-lab');
   await expect(page.getByRole('heading', { name: 'Needs attention' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Payment review created' })).toBeVisible();
   await page.evaluate(() => {
     Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
     document.dispatchEvent(new Event('visibilitychange'));

@@ -64,6 +64,7 @@ describe('read-only node', () => {
     expect(await screen.findByRole('heading', { name: readOnlyNode.label })).toBeInTheDocument();
     expect(screen.getByRole('combobox', { name: 'Node' })).toHaveAttribute('title', expect.stringContaining('read-only'));
     expect(await screen.findByRole('region', { name: 'Balances' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'More actions' }));
     await expectDisabledEntries(['Pay invoice', 'Create invoice', 'New address', 'Send on-chain', 'Open channel'], user);
   });
 

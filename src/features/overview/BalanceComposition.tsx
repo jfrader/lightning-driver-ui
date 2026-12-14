@@ -1,17 +1,8 @@
-import { styled } from '@jfrader/ui';
 import { ShareBar } from '../../components/ShareBar';
 import { formatMsat, wireToMsat, type WireUnit } from '../../lib/money';
 import { complementaryShares, formatShare } from '../../lib/ratio';
 import { useDisplayUnit } from '../display/unit-context';
-
-const Block = styled.div(({ theme }) => ({ display: 'grid', gap: theme.space[1], paddingBlockStart: theme.space[2] }));
-
-const Shares = styled.p(({ theme }) => ({
-  margin: 0,
-  fontSize: theme.textSize.xs,
-  color: theme.color.textMuted,
-  fontVariantNumeric: 'tabular-nums',
-}));
+import { ShareDetails } from './ShareDetails';
 
 interface Part {
   label: string;
@@ -33,14 +24,14 @@ export function BalanceComposition({ title, first, second }: { title: string; fi
   const shares = complementaryShares(parts[0].msat, parts[1].msat);
   if (shares === null) return null;
   return (
-    <Block>
+    <ShareDetails total={parts[0].msat + parts[1].msat}
+      parts={parts.map((part, index) => ({ ...part, share: formatShare(shares[index]) }))}>
       <ShareBar
         label={`${title} composition`}
         summary={parts.map((part) => `${part.label} ${formatMsat(part.msat, unit)}`).join(', ')}
         totalMsat={parts[0].msat + parts[1].msat}
         parts={parts}
       />
-      <Shares>{parts.map((part, index) => `${part.label} ${formatShare(shares[index])}`).join(' · ')}</Shares>
-    </Block>
+    </ShareDetails>
   );
 }

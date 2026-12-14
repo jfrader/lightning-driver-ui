@@ -38,7 +38,7 @@ export function OperationSheet({ title, hasReview, busy, onClose, onDiscard, chi
   const isDesktop = useDesktopShell();
   const [desktop] = useState(isDesktop);
   const titleRef = useRef<HTMLHeadingElement>(null);
-  const overlayInvoker = useContext(OverlayInvokerContext);
+  const overlayInvoker = useContext(OverlayInvokerContext)?.target;
   const [invoker] = useState(() => {
     const active = document.activeElement;
     if (active instanceof HTMLElement && active !== document.body && !active.closest('dialog')) {
