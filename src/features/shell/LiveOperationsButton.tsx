@@ -1,5 +1,6 @@
 import { useState, type ComponentPropsWithRef, type ReactNode } from 'react';
-import { Button, Flex, Pill, Popover, styled } from '@jfrader/ui';
+import { Flex, Pill, Popover, styled } from '@jfrader/ui';
+import { Button } from '../../components/Button';
 import type { NodeSummary } from '../../api/types';
 import { ErrorNotice } from '../../components/ErrorNotice';
 import { ButtonLink } from '../../components/ButtonLink';
