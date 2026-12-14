@@ -2,7 +2,7 @@ import { Alert, Flex } from '@jfrader/ui';
 import { Outlet, useLocation } from '@tanstack/react-router';
 import type { NodeSummary } from '../../api/types';
 import { ButtonLink } from '../../components/ButtonLink';
-import { destinationOf, surfacesFor, NODE_DESTINATIONS } from '../shell/nav-model';
+import { destinationOf, isDestinationRoot, surfacesFor } from '../shell/nav-model';
 import { useControlSize } from '../shell/use-shell-layout';
 
 /** Every node screen names its node; status, sections and switching live in the shell. */
@@ -13,9 +13,7 @@ export function ConfiguredNodeLayout({ node }: { node: NodeSummary }) {
   const unavailable =
     destination !== null &&
     (!surfacesFor(node).includes(destination) ||
-      (node.kind === 'bitcoin' &&
-        pathname !==
-          `/nodes/${node.id}${NODE_DESTINATIONS[destination].segment ? `/${NODE_DESTINATIONS[destination].segment}` : ''}`));
+      (node.kind === 'bitcoin' && !isDestinationRoot(pathname, node.id, destination)));
   return (
     <Flex direction="column" gap="md">
       {unavailable ? (

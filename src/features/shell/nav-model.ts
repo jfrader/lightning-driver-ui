@@ -20,6 +20,10 @@ export const NODE_DESTINATIONS = {
 
 export type NodeDestination = keyof typeof NODE_DESTINATIONS;
 
+export function isDestinationRoot(pathname: string, nodeId: string, destination: NodeDestination) {
+  return pathname === NODE_DESTINATIONS[destination].to.replace('$nodeId', nodeId);
+}
+
 export const ACTION_SURFACES: Record<CapabilityKey, NodeDestination> = {
   pay_invoice: 'payments',
   create_invoice: 'invoices',
