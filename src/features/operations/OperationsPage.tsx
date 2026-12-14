@@ -31,16 +31,16 @@ function ActionLink({ operation }: { operation: Operation }) {
 
 function columns(): ResourceColumn<Operation>[] {
   return [
+    { id: 'state', header: 'Outcome', cell: (operation) => <StateWord state={outcomeLabel(operation)} /> },
+    { id: 'amount', header: 'Amount', numeric: true, cell: (operation) => <OperationAmount operation={operation} /> },
+    { id: 'kind', header: 'Action', cell: (operation) => <ActionLink operation={operation} /> },
     {
       id: 'created',
       header: 'Created (UTC)',
       width: '9rem',
       cell: (operation) => <ListTime at={operation.created_at} />,
     },
-    { id: 'kind', header: 'Action', cell: (operation) => <ActionLink operation={operation} /> },
-    { id: 'state', header: 'State', cell: (operation) => <StateWord state={outcomeLabel(operation)} /> },
     { id: 'stage', header: 'Stage', cell: (operation) => <Muted size="xs">{OPERATION_STAGE[operation.stage]}</Muted> },
-    { id: 'amount', header: 'Amount', numeric: true, cell: (operation) => <OperationAmount operation={operation} /> },
   ];
 }
 
@@ -48,11 +48,11 @@ function OperationRow({ operation }: { operation: Operation }) {
   return (
     <RowBody>
       <RowLine align="center">
-        <ActionLink operation={operation} />
         <StateWord state={outcomeLabel(operation)} />
+        <OperationAmount operation={operation} />
       </RowLine>
       <RowLine align="center">
-        <OperationAmount operation={operation} />
+        <ActionLink operation={operation} />
         <ListTime at={operation.created_at} />
       </RowLine>
       <Muted size="xs">{OPERATION_STAGE[operation.stage]}</Muted>

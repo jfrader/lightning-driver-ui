@@ -3,15 +3,16 @@ import { StateWord } from '../display/StateWord';
 import { Mono } from '../../components/text';
 import type { NodeSummary, Operation } from '../../api/types';
 import { ButtonLink } from '../../components/ButtonLink';
-import { DetailList } from '../../components/DetailList';
+import { Disclosure } from '../../components/Disclosure';
+import { UtcTime } from '../../components/UtcTime';
 import { Section } from '../../components/Section';
 import { WorkLayout } from '../../components/WorkLayout';
 import { READING_WIDTH } from '../../config';
-import { NotReported } from '../display/NotReported';
 import { NodePaymentRecord } from '../payments/NodePaymentRecord';
 import { ConsentBlock } from '../payments/review/ConsentBlock';
 import { useControlSize } from '../shell/use-shell-layout';
-import { AUTHORIZATION_STATUS, NODE_OBSERVED_KINDS, OPERATION_NOUN, OPERATION_STAGE, OPERATION_STATE, RECEIPT_CREATED, outcomeLabel } from './labels';
+import { OPERATION_NOUN, outcomeLabel } from './labels';
+import { OperationAmount } from './OperationAmount';
 import { OperationResultDetails } from './OperationResultDetails';
 import { OperationReceipt } from './OperationReceipt';
 import { KindConsent } from './review/KindConsent';
@@ -19,12 +20,6 @@ import { OperationStatusNotice } from './OperationStatusNotice';
 import { OperationTimeline } from './OperationTimeline';
 import { ReviewDetails } from './ReviewDetails';
 import { useOperationSheet } from './sheet-context';
-
-const REVIEW_ANCHOR = 'reviewed';
-
-const Head = styled.div(({ theme }) => ({ display: 'grid', gap: theme.space[1] }));
-
-const Links = styled.div(({ theme }) => ({ display: 'flex', flexWrap: 'wrap', gap: theme.space[1] }));
 
 const TitleRow = styled.div(({ theme }) => ({
   display: 'flex',
@@ -36,8 +31,6 @@ const TitleRow = styled.div(({ theme }) => ({
 
 const Title = styled.h2(({ theme }) => ({ margin: 0, fontSize: theme.textSize.xl, fontWeight: theme.fontWeight.semibold }));
 
-const Anchor = styled.div({ scrollMarginBlockStart: '4rem' });
-
 interface OperationDetailProps {
   operation: Operation;
   /** The node's registry entry; `null` for a node the server no longer configures. */
@@ -46,91 +39,57 @@ interface OperationDetailProps {
 }
 
 /**
- * What happened to one operation after review: what is known, the recorded timeline, the result and
+ * What happened to one operation after review: what is known, the result, the recorded timeline and
  * the immutable review it came from. Status reads only; nothing here confirms, retries or repeats.
  */
 export function OperationDetail({ operation, node, unanswered }: OperationDetailProps) {
   const sheet = useOperationSheet();
   const size = useControlSize();
   const nodeId = operation.node_id;
-  const outcome = outcomeLabel(operation);
   const isPayment = operation.request.kind === 'pay_invoice';
-  const localResult = operation.result && !NODE_OBSERVED_KINDS[operation.result.kind];
-  const hasReceipt = (operation.request.kind === 'create_invoice' && operation.result?.kind === 'create_invoice') ||
-    (operation.request.kind === 'new_address' && operation.result?.kind === 'new_address');
-
-  const status = (
-    <DetailList
-      items={[
-        { label: 'State', value: <StateWord state={hasReceipt && operation.state === 'succeeded' ? RECEIPT_CREATED : OPERATION_STATE[operation.state]} /> },
-        { label: 'Stage', value: OPERATION_STAGE[operation.stage] },
-        { label: 'Authorization', value: AUTHORIZATION_STATUS[operation.authorization.status] },
-        { label: 'Result', value: operation.result ? 'Reported' : <NotReported>None reported</NotReported> },
-        { label: 'Error code', value: operation.error ? <Mono size="sm">{operation.error.code}</Mono> : <NotReported>None</NotReported> },
-      ]}
-    />
-  );
+  const { result, review } = operation;
+  const hasReceipt = result?.kind === operation.request.kind &&
+    (result.kind === 'create_invoice' || result.kind === 'new_address');
+  const completedReceipt = hasReceipt && operation.state === 'succeeded';
 
   const main = (
     <>
-      {!hasReceipt && <OperationStatusNotice operation={operation} unanswered={unanswered} />}
-      <Section title="Status">{status}</Section>
+      {!completedReceipt && <OperationStatusNotice operation={operation} unanswered={unanswered} />}
+      {hasReceipt && !completedReceipt && <OperationReceipt operation={operation} />}
+      {result && result.kind !== 'new_address' && (
+        <Section title={hasReceipt ? 'Invoice details' : 'Result'}>
+          <OperationResultDetails result={result} />
+        </Section>
+      )}
       <Section title="Timeline">
         <OperationTimeline operation={operation} />
       </Section>
-      {hasReceipt && operation.result?.kind === 'create_invoice' && (
-        <Section title="Invoice details"><OperationResultDetails result={operation.result} /></Section>
-      )}
-      {operation.result && !localResult && (
-        <Section title="Result">
-          <OperationResultDetails result={operation.result} />
-        </Section>
-      )}
-      <Anchor id={REVIEW_ANCHOR}>
-        <Section title={isPayment ? 'Reviewed payment' : 'Review'}>
+      <div id="reviewed">
+        <Disclosure value="reviewed" label={isPayment ? 'Reviewed payment' : 'Reviewed action'} unmountClosed>
           {isPayment ? (
             <ConsentBlock operation={operation} node={node} decoded={null} />
           ) : (
             <KindConsent operation={operation} node={node} />
           )}
-        </Section>
-      </Anchor>
+          {operation.error && <Mono size="sm" wrap>Error code: {operation.error.code}</Mono>}
+        </Disclosure>
+      </div>
       <ReviewDetails operation={operation} />
     </>
   );
 
-  const paymentHash = operation.review.payment_hash;
+  const paymentHash = review.payment_hash;
   return (
     <Flex direction="column" gap="md">
-      {hasReceipt && <OperationReceipt operation={operation} />}
-      {localResult && !hasReceipt && operation.result && (
-        <Section title="Result">
-          <OperationResultDetails result={operation.result} />
-        </Section>
-      )}
-      <Head>
-        {!sheet && <Links>
-          <ButtonLink to="/nodes/$nodeId/operations" params={{ nodeId }} search={{}} size={size} variant="ghost">
-            ‹ Operations
-          </ButtonLink>
-          {isPayment && (
-            <ButtonLink
-              to="/nodes/$nodeId/operations/$operationId"
-              params={{ nodeId, operationId: operation.id }}
-              search={(previous) => previous}
-              hash={REVIEW_ANCHOR}
-              size={size}
-              variant="ghost"
-            >
-              Reviewed payment
-            </ButtonLink>
-          )}
-        </Links>}
+      {completedReceipt && <OperationReceipt operation={operation} />}
+      {!completedReceipt && (
         <TitleRow>
+          <StateWord state={outcomeLabel(operation)} />
           <Title>{`${OPERATION_NOUN[operation.request.kind]} operation`}</Title>
-          {!hasReceipt && <StateWord state={outcome} />}
+          <OperationAmount operation={operation} hideMissing />
+          <span>Updated <UtcTime value={operation.updated_at} /></span>
         </TitleRow>
-      </Head>
+      )}
       {isPayment && node && paymentHash ? (
         <WorkLayout
           stacked={sheet !== null}
@@ -144,6 +103,11 @@ export function OperationDetail({ operation, node, unanswered }: OperationDetail
           {main}
         </Flex>
       )}
+      {!sheet && <Flex>
+        <ButtonLink to="/nodes/$nodeId/operations" params={{ nodeId }} search={{}} size={size} variant="ghost">
+          ‹ Operations
+        </ButtonLink>
+      </Flex>}
     </Flex>
   );
 }

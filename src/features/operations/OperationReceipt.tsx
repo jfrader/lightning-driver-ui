@@ -1,7 +1,7 @@
 import { styled } from '@jfrader/ui';
 import { useQuery } from '@tanstack/react-query';
 import { invoicesQueryOptions } from '../../api/node-queries';
-import type { Operation } from '../../api/types';
+import type { Invoice, Operation } from '../../api/types';
 import { INVOICE_RECEIPT_REFRESH_MS } from '../../config';
 import { CopyField } from '../../components/CopyValue';
 import { QrCode } from '../../components/QrCode';
@@ -10,7 +10,7 @@ import { formatAge, formatClockTime } from '../../lib/time';
 import { useNow } from '../../lib/use-now';
 import { INVOICE_STATE } from '../invoices/labels';
 import { StateWord } from '../display/StateWord';
-import { RECEIPT_CREATED } from './labels';
+import { OPERATION_NOUN, outcomeLabel } from './labels';
 import { useOperationSheet } from './sheet-context';
 
 const Card = styled.section(({ theme }) => ({
@@ -26,7 +26,7 @@ const Card = styled.section(({ theme }) => ({
 
 const Header = styled.div(({ theme }) => ({
   display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-  gap: theme.space[2], inlineSize: '100%',
+  gap: theme.space[2], inlineSize: '100%', flexWrap: 'wrap',
 }));
 const Title = styled.h2(({ theme }) => ({ margin: 0, fontSize: theme.textSize.sm, color: theme.color.textMuted }));
 const Hero = styled.div(({ theme }) => ({
@@ -48,14 +48,15 @@ function ReceiptTime({ label, at }: { label: string; at: string }) {
 
 function InvoiceReceiptState({ nodeId, paymentHash }: { nodeId: string; paymentHash: string }) {
   const sheet = useOperationSheet();
+  const matches = (invoice: Invoice) => invoice.payment_hash === paymentHash;
   const invoices = useQuery({
     ...invoicesQueryOptions(nodeId, {}),
     refetchInterval: (query) => {
-      const state = query.state.data?.items.find(invoice => invoice.payment_hash === paymentHash)?.state ?? 'unpaid';
-      return sheet !== null && state === 'unpaid' ? INVOICE_RECEIPT_REFRESH_MS : false;
+      const state = query.state.data?.items.find(matches)?.state;
+      return sheet !== null && (state === undefined || state === 'unpaid') ? INVOICE_RECEIPT_REFRESH_MS : false;
     },
   });
-  const state = invoices.data?.items.find(invoice => invoice.payment_hash === paymentHash)?.state ?? 'unpaid';
+  const state = invoices.data?.items.find(matches)?.state ?? 'unknown';
   return <StateWord state={INVOICE_STATE[state]} />;
 }
 
@@ -69,20 +70,23 @@ export function OperationReceipt({ operation }: { operation: Operation }) {
   const expiresAt = invoice ? new Date(Date.parse(operation.created_at) + invoice.params.expiry_seconds * 1000).toISOString() : null;
   return (
     <Card aria-label={invoice ? 'Invoice receipt' : 'Address receipt'}>
-      <Header>
-        <Title>Result</Title>
-      </Header>
-      <QrCode value={payload} label={invoice ? 'Invoice QR code' : 'Address QR code'} size="compact" />
-      <CopyField value={invoice ? invoice.result.bolt11 : payload} label={invoice ? 'Invoice' : 'Address'} />
+      {operation.state === 'succeeded' && (
+        <Header>
+          <StateWord state={outcomeLabel(operation)} />
+          <Title>{`${OPERATION_NOUN[request.kind]} operation`}</Title>
+        </Header>
+      )}
       {invoice && (
         <Hero>{invoice.params.amount_msat == null ? 'Any amount' : <Amount value={invoice.params.amount_msat} unit="msat" />}</Hero>
       )}
       {invoice?.params.description && <Description>{invoice.params.description}</Description>}
-      {invoice ? <InvoiceReceiptState nodeId={operation.node_id} paymentHash={invoice.result.payment_hash} /> : <StateWord state={RECEIPT_CREATED} />}
+      {invoice && <InvoiceReceiptState nodeId={operation.node_id} paymentHash={invoice.result.payment_hash} />}
       <Dates>
         <ReceiptTime label="Created" at={operation.created_at} />
         {expiresAt && <ReceiptTime label="Expires" at={expiresAt} />}
       </Dates>
+      <QrCode value={payload} label={invoice ? 'Invoice QR code' : 'Address QR code'} size="compact" />
+      <CopyField value={invoice ? invoice.result.bolt11 : payload} label={invoice ? 'Invoice' : 'Address'} />
     </Card>
   );
 }

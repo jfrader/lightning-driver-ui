@@ -52,7 +52,7 @@ describe('failed background reads', () => {
     server.use(http.get(api('/nodes/:nodeId/operations/:operationId'), failure));
     await act(() => view.queryClient.refetchQueries({ queryKey: nodeKeys.operation('lnd-lab', op.id) }));
     expect(await screen.findByText('Showing last successful read.')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Reviewed payment' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Reviewed payment' })).toBeInTheDocument();
     expect(screen.getAllByText('Awaiting confirmation').length).toBeGreaterThan(0);
     expect(screen.queryByRole('button', { name: 'Pay with passkey' })).not.toBeInTheDocument();
     mockJournal({ created: op });
@@ -64,7 +64,7 @@ describe('failed background reads', () => {
     server.use(http.get(api('/nodes/:nodeId/operations/:operationId'), failure));
     renderApp(`/nodes/lnd-lab/operations/${fixture('operation_review').id}`);
     expect(await screen.findByRole('button', { name: 'Try again' })).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: 'Reviewed payment' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Reviewed payment' })).not.toBeInTheDocument();
     expect(screen.queryByText('Showing last successful read.')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Pay with passkey' })).not.toBeInTheDocument();
   });

@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { UNRESOLVED_OPERATION_ID, fixture, installSyntheticApi, operation, syntheticChannels } from './synthetic-api';
 import { expectNoHorizontalOverflow } from './support';
 import { doubleText } from './text-size';
+import { scanAccessibility } from './accessibility';
 
 const OPERATION_PATH = `/nodes/lnd-lab/operations/${UNRESOLVED_OPERATION_ID}`;
 const SIZES = [
@@ -90,6 +91,59 @@ test('liquidity bars match the exact fixture ratios, remainder included, and non
   }
 });
 
+test('the journal leads with outcome and amount before the action on cards and rows', async ({ page }) => {
+  await installSyntheticApi(page);
+  await page.goto('/nodes/lnd-lab/operations');
+  await expect(page.getByRole('main')).toContainText(/Outcome unknown\s*2,500 sat\s*Pay invoice/);
+});
+
+test('a payment leads with its reported outcome, amount and update, then result, timeline and closed review', async ({ page }) => {
+  await installSyntheticApi(page);
+  const paid = operation('pay_invoice', 'succeeded', 'settled', true);
+  paid.result = { ...fixture('pay_invoice_result'), amount_msat: '3330000' };
+  paid.updated_at = '2026-10-21T12:00:15Z';
+  await page.route(`**/api/v1/nodes/lnd-lab/operations/${paid.id}`, route => route.fulfill({ json: paid }));
+  await page.goto(`/nodes/lnd-lab/operations/${paid.id}`);
+  const main = page.getByRole('main');
+  await expect(main).toContainText(/Paid.*Payment operation.*3,330 sat.*Updated.*12:00:15.*Result.*Routing fee.*Timeline.*Reviewed payment.*Technical details/s);
+  await expect(page.getByRole('complementary', { name: 'Node record' })).toBeVisible();
+  const review = page.getByRole('button', { name: 'Reviewed payment', expanded: false });
+  await review.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('button', { name: 'Reviewed payment', expanded: true })).toBeVisible();
+  await expect(main).toContainText(/Reviewed payment.*2,500 sat/s);
+  const { violations } = await scanAccessibility(page);
+  expect(violations.filter(item => item.impact === 'critical' || item.impact === 'serious')).toEqual([]);
+});
+
+for (const [state, label, tone, next] of [
+  ['expired', 'Review expired', 'unknown', 'Start a new review to continue.'],
+  ['failed', 'Failed', 'danger', 'Check the failure reason and reviewed action before retrying.'],
+  ['dispatching', 'Sending to node', 'info', 'Wait for the node to respond. Do not repeat this action.'],
+] as const) {
+  test(`${state} gives a next step without claiming a payment`, async ({ page }) => {
+    await installSyntheticApi(page);
+    const op = operation('pay_invoice', state);
+    await page.route(`**/api/v1/nodes/lnd-lab/operations/${op.id}`, route => route.fulfill({ json: op }));
+    await page.goto(`/nodes/lnd-lab/operations/${op.id}`);
+    await expect(page.getByRole('heading', { name: 'Payment operation' }).locator('..')
+      .locator('[data-app-status]').filter({ hasText: label })).toHaveAttribute('data-app-status', tone);
+    await expect(page.getByText(next)).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Payment operation' }).locator('..')).not.toContainText('Paid');
+  });
+}
+
+test('a payment reference is not evidence of settlement', async ({ page }) => {
+  await installSyntheticApi(page);
+  const op = operation('pay_invoice', 'unknown', 'reconciling', true);
+  await page.route(`**/api/v1/nodes/lnd-lab/operations/${op.id}`, route => route.fulfill({ json: op }));
+  await page.goto(`/nodes/lnd-lab/operations/${op.id}`);
+  await expect(page.getByText('Outcome unknown', { exact: true })).toHaveAttribute('data-app-status', 'unknown');
+  const result = page.getByRole('region', { name: 'Result', exact: true });
+  await expect(result).toContainText('Payment amount');
+  await expect(result).not.toContainText(/paid/i);
+});
+
 test('the operation timeline says what was not recorded or not observed', async ({ page }) => {
   await installSyntheticApi(page);
   await page.goto(OPERATION_PATH);
@@ -104,6 +158,7 @@ test('the operation timeline says what was not recorded or not observed', async 
   await expect(timeline.getByText('Time not recorded').first()).toHaveCSS('font-style', 'normal');
   await expect(timeline.getByText('Not observed yet').first()).toHaveCSS('font-style', 'normal');
   await expect(page.locator('[data-app-status="unknown"]').filter({ hasText: 'Outcome unknown' }).first()).toBeVisible();
+  await expect(page.getByText(/Do not pay this invoice again/)).toBeVisible();
 });
 
 test('an unresolved operation offers no retry, payment or confirmation control', async ({ page }) => {
@@ -111,7 +166,9 @@ test('an unresolved operation offers no retry, payment or confirmation control',
   await page.goto(OPERATION_PATH);
   await expect(page.getByRole('heading', { name: 'Payment operation' })).toBeVisible();
   const buttons = await page.getByRole('main').getByRole('button').allTextContents();
-  for (const name of buttons) expect(name).not.toMatch(/pay|retry|again|confirm|passkey|resend/i);
+  for (const name of buttons) {
+    if (name !== 'Reviewed payment') expect(name).not.toMatch(/pay|retry|again|confirm|passkey|resend/i);
+  }
   await page.keyboard.press('Enter');
   await page.keyboard.press('Control+Enter');
   expect(requests.filter((request) => request.path.includes('/operations'))).toEqual([]);

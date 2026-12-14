@@ -2,7 +2,6 @@ import { Flex } from '@jfrader/ui';
 import type { OperationResult } from '../../api/types';
 import { CopyValue } from '../../components/CopyValue';
 import { DetailList, type DetailItem } from '../../components/DetailList';
-import { InlineCode } from '../../components/InlineCode';
 import { formatInteger, parseWireDecimal } from '../../lib/money';
 import { CLOSE_TYPE } from '../channels/labels';
 import { Amount } from '../display/Amount';
@@ -15,12 +14,11 @@ function resultItems(result: OperationResult): DetailItem[] {
   switch (result.kind) {
     case 'create_invoice':
       return [
-        { label: 'Invoice', value: <InlineCode>{result.bolt11}</InlineCode> },
         { label: 'Payment hash', value: <CopyValue value={result.payment_hash} label="Payment hash" /> },
       ];
     case 'pay_invoice':
       return [
-        { label: 'Amount paid', value: <Amount value={result.amount_msat} unit="msat" /> },
+        { label: 'Payment amount', value: <Amount value={result.amount_msat} unit="msat" /> },
         { label: 'Routing fee', value: <Amount value={result.fee_msat} unit="msat" /> },
         { label: 'Payment hash', value: <CopyValue value={result.payment_hash} label="Payment hash" /> },
       ];

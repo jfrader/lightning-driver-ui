@@ -2,6 +2,7 @@ import { Flex } from '@jfrader/ui';
 import { useQuery } from '@tanstack/react-query';
 import { watchtowerServerQueryOptions } from '../../api/monitoring';
 import { Identifier } from '../display/Identifier';
+import { StateWord } from '../display/StateWord';
 import { DetailList } from '../../components/DetailList';
 import { ErrorNotice } from '../../components/ErrorNotice';
 import { Freshness } from '../../components/Freshness';
@@ -21,13 +22,9 @@ export function WatchtowerServerPage() {
   const content = (
     <Flex direction="column" gap="lg">
       {query.isError && <ErrorNotice error={query.error} stale onRetry={() => void query.refetch()} />}
+      <StateWord state={{ label: 'Serving status unknown', tone: 'unknown' }} />
       <Section title="Identity">
-        <DetailList
-          items={[
-            { label: 'Status', value: node.read_availability.watchtower_server.enabled ? 'Serving' : 'Not available' },
-            { label: 'Public key', stacked: true, value: <Identifier value={info.pubkey} label="Public key" /> },
-          ]}
-        />
+        <Identifier value={info.pubkey} label="Public key" />
       </Section>
       <Section title="Listeners">
         {info.listeners.length ? (

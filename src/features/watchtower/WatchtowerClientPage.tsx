@@ -20,6 +20,7 @@ import { Section } from '../../components/Section';
 import { TextLink } from '../../components/TextLink';
 import { numberValue } from '../display/quantity';
 import { Identifier, ShortIdentifier } from '../display/Identifier';
+import { StateWord } from '../display/StateWord';
 import { useCurrentNode } from '../nodes/use-current-node';
 import { useControlSize } from '../shell/use-shell-layout';
 
@@ -56,15 +57,13 @@ function TowerInspector({ nodeId, pubkey }: { nodeId: string; pubkey: string }) 
   return (
     <Section title="Tower" action={hide}>
       <Flex direction="column" gap="md">
-        <Identifier value={tower.pubkey} label="Tower public key" />
-        <DetailList
-          items={tower.addresses.map((address, index) => ({ label: `Address ${index + 1}`, value: address }))}
-        />
+        {!tower.session_info.length && <span>No sessions reported</span>}
         {tower.session_info.map((group) => (
           <Section key={group.policy_type} title={`${POLICY_LABEL[group.policy_type]} sessions`}>
             <DetailList
               items={[
-                { label: 'Active session candidate', value: group.active_session_candidate ? 'Yes' : 'No' },
+                { label: 'Active session candidate', value: <StateWord state={group.active_session_candidate
+                  ? { label: 'Yes', tone: 'info' } : { label: 'No', tone: 'warning' }} /> },
                 { label: 'Sessions', value: numberValue(group.num_sessions) },
               ]}
             />
@@ -73,17 +72,21 @@ function TowerInspector({ nodeId, pubkey }: { nodeId: string; pubkey: string }) 
               <DetailList
                 key={session.id}
                 items={[
-                  { label: 'Session ID', value: session.id, stacked: true },
                   { label: 'Backups', value: numberValue(session.num_backups) },
                   { label: 'Pending backups', value: numberValue(session.num_pending_backups) },
                   { label: 'Maximum backups', value: numberValue(session.max_backups) },
                   { label: 'Sweep fee (sat/vB)', value: numberValue(session.sweep_sat_per_vbyte) },
+                  { label: 'Session ID', value: session.id, stacked: true },
                 ]}
               />
             ))}
             {!group.sessions.length && <span>No sessions reported</span>}
           </Section>
         ))}
+        <Identifier value={tower.pubkey} label="Tower public key" />
+        <DetailList
+          items={tower.addresses.map((address, index) => ({ label: `Address ${index + 1}`, value: address }))}
+        />
       </Flex>
     </Section>
   );

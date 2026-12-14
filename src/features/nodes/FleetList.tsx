@@ -78,18 +78,17 @@ function columns(): ResourceColumn<NodeSummary>[] {
         </NodeName>
       ),
     },
-    { id: 'backend', header: 'Backend', cell: (node) => BACKEND_LABEL[node.backend] },
-    { id: 'network', header: 'Network', cell: (node) => <NetworkPill node={node} /> },
     { id: 'status', header: 'Status', cell: (node) => <StateWord state={NODE_STATUS[node.status.status]} /> },
+    { id: 'unresolved', header: 'Unresolved', numeric: true, cell: (node) => <Unresolved node={node} /> },
     { id: 'sync', header: 'Chain sync', cell: (node) => syncLabel(node.status.synced_to_chain) },
     { id: 'observed', header: 'Observed', cell: (node) => <Observed node={node} /> },
+    { id: 'backend', header: 'Backend', cell: (node) => BACKEND_LABEL[node.backend] },
+    { id: 'network', header: 'Network', cell: (node) => <NetworkPill node={node} /> },
     { id: 'access', header: 'Access', cell: accessLabel },
     { id: 'actions', header: 'Actions', cell: (node) => capabilitySummary(node) },
-    { id: 'unresolved', header: 'Unresolved', numeric: true, cell: (node) => <Unresolved node={node} /> },
   ];
 }
 
-/** Phone row: label and status, network · backend · access, observed time and unresolved count. */
 function FleetRow({ node }: { node: NodeSummary }) {
   return (
     <RowBody>
@@ -97,15 +96,16 @@ function FleetRow({ node }: { node: NodeSummary }) {
         <NodeLink node={node} />
         <StateWord state={NODE_STATUS[node.status.status]} />
       </RowLine>
+      <RowLine align="center">
+        <span>Chain sync: {syncLabel(node.status.synced_to_chain)}</span>
+        {node.unresolved_operation_count !== '0' && <Unresolved node={node} />}
+      </RowLine>
+      <Observed node={node} />
       <Meta>
         <NetworkPill node={node} />
         <span>{BACKEND_LABEL[node.backend]}</span>
         <span>{accessLabel(node)}</span>
       </Meta>
-      <RowLine align="center">
-        <Observed node={node} />
-        {node.unresolved_operation_count !== '0' && <Unresolved node={node} />}
-      </RowLine>
       {node.kind === 'bitcoin' && (
         <Meta>
           <span>Actions {capabilitySummary(node)}</span>
