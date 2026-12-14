@@ -42,11 +42,25 @@ test('Bitcoin workspace has monitoring sections, peers and no Lightning actions'
   expect(mutations).toEqual([]);
 });
 
+test('an inactive initial download does not prove chain sync', async ({ page }) => {
+  await installMonitoringApi(page);
+  const bitcoin = fixture('node_bitcoin');
+  await page.route('**/api/v1/nodes/bitcoin-lab', route => route.fulfill({
+    json: { ...bitcoin, status: { ...bitcoin.status, synced_to_chain: null } },
+  }));
+  await page.goto('/nodes/bitcoin-lab');
+  const chain = page.getByRole('region', { name: 'Chain', exact: true });
+  await expect(chain.getByText('Not reported')).toHaveAttribute('data-app-status', 'unknown');
+  await expect(chain).not.toContainText('Synced');
+});
+
 test('Bitcoin IBD stays Online with progress; mismatch names both networks', async ({ page }) => {
   await installMonitoringApi(page, { syncing: true, mismatch: true });
   await page.goto('/nodes/bitcoin-lab');
   await expect(page.getByRole('combobox', { name: 'Node' })).toHaveAccessibleDescription('Online · Monitor only');
-  await expect(page.getByText('Syncing · 23.45%', { exact: true })).toBeVisible();
+  await expect(page.getByText('Syncing · 23.45%', { exact: true })).toHaveAttribute('data-app-status', 'info');
+  await expect(page.getByRole('main').getByRole('heading', { name: /^(Chain|Needs attention|Network)$/ }))
+    .toHaveText(['Chain', 'Needs attention', 'Network']);
   await expect(page.getByText('Network mismatch', { exact: true })).toBeVisible();
   await expect(page.getByText('Expected Testnet4 · Reported Mainnet')).toBeVisible();
 });
@@ -88,6 +102,7 @@ test('an expired Bitcoin peer snapshot can be replaced from a touch-sized action
 test('Bitcoin fleet row is monitor only with no actions or unresolved count', async ({ page }) => {
   await installMonitoringApi(page);
   await page.goto('/fleet');
+  await expect(page.getByRole('main')).toContainText(/Online.*Synced.*Bitcoin Core/s);
   const row = page.getByRole('row').filter({ has: page.getByRole('link', { name: 'Bitcoin Core lab', exact: true }) });
   if ((page.viewportSize()?.width ?? 0) >= 768) {
     await expect(row.getByText('Monitor only', { exact: true })).toBeVisible();
@@ -126,6 +141,8 @@ test('watchtower client shows backups, policy and tower sessions with truncation
   await expect(page.getByRole('heading', { name: 'Policy', exact: true })).toBeVisible();
   await page.locator('[data-row-primary]').click();
   await expect(page.getByRole('heading', { name: 'Anchor sessions', exact: true })).toBeVisible();
+  await expect(page.locator('[data-row-primary]')).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByRole('region', { name: 'Anchor sessions' })).toContainText(/Active session candidate.*Backups.*Session ID/s);
   await expect(page.getByText('Sessions truncated', { exact: true })).toBeVisible();
   await expect(
     page.getByText(fixture('watchtower_tower_detail').session_info[0].sessions[0].id, { exact: true }),
@@ -149,7 +166,8 @@ test('watchtower server shows identity, listeners and URIs without clients', asy
   const mutations = await installMonitoringApi(page);
   await page.goto('/nodes/lnd-lab/watchtower/server');
   await expect(page.getByRole('heading', { name: 'Watchtower server', exact: true })).toBeVisible();
-  await expect(page.getByText('Serving', { exact: true })).toBeVisible();
+  await expect(page.getByText('Serving status unknown')).toHaveAttribute('data-app-status', 'unknown');
+  await expect(page.getByRole('main')).toContainText(/Serving status unknown.*Identity.*Listeners.*URIs/s);
   await expect(page.getByRole('button', { name: 'Copy public key', exact: true })).toBeVisible();
   const server = fixture('watchtower_server');
   await expect(page.getByText(server.listeners[0], { exact: true })).toBeVisible();

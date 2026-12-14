@@ -30,8 +30,6 @@ export const NODE_OBSERVED_KINDS: Record<OperationKind, boolean> = {
   send_onchain: true,
 };
 
-export const RECEIPT_CREATED: StateLabel = { label: 'Created', tone: 'success' };
-
 export const OPERATION_STATE: Record<OperationState, StateLabel> = {
   awaiting_confirmation: { label: 'Awaiting confirmation', tone: 'warning' },
   dispatching: { label: 'Sending to node', tone: 'info' },
@@ -121,31 +119,31 @@ export const UNRESOLVED_SENTENCE: Record<OperationKind, { unknown: string; pendi
     pending: 'In flight. The node has not reported a final outcome.',
   },
   send_onchain: {
-    unknown: 'The node may have broadcast this transaction. Do not send these funds again until the outcome resolves.',
+    unknown: 'Do not send these funds again until the outcome resolves.',
     pending: 'Sent to the node. Not yet reported as broadcast.',
   },
   open_channel: {
-    unknown: 'The node may have started funding this channel. Do not open another channel with this peer until the outcome resolves.',
+    unknown: 'Do not open another channel with this peer until the outcome resolves.',
     pending: 'Funding started. Channel not active yet.',
   },
   close_channel: {
-    unknown: 'The node may have started closing this channel. Do not close it again until the outcome resolves.',
+    unknown: 'Do not close this channel again until the outcome resolves.',
     pending: 'Closing. Channel not closed yet.',
   },
   create_invoice: {
-    unknown: 'The node may have created this invoice. Do not create another invoice for this request until the outcome resolves.',
+    unknown: 'Do not create another invoice for this request until the outcome resolves.',
     pending: 'Sent to the node. No invoice reported yet.',
   },
   new_address: {
-    unknown: 'The node may have created an address. No address is shown until the node reports it.',
+    unknown: 'Do not request another address until the outcome resolves.',
     pending: 'Sent to the node. No address reported yet.',
   },
   connect_peer: {
-    unknown: 'The node may have connected to this peer. Do not connect again until the outcome resolves.',
+    unknown: 'Do not connect again until the outcome resolves.',
     pending: 'Sent to the node.',
   },
   disconnect_peer: {
-    unknown: 'The node may have disconnected this peer. Do not disconnect again until the outcome resolves.',
+    unknown: 'Do not disconnect again until the outcome resolves.',
     pending: 'Sent to the node.',
   },
 };
@@ -160,6 +158,9 @@ export function isInFlight(state: OperationState): boolean {
 /** Headline for an operation: success wording depends on the kind and evidenced stage. */
 export function outcomeLabel(operation: Operation): StateLabel {
   if (operation.state !== 'succeeded') return OPERATION_STATE[operation.state];
+  if (operation.result?.kind === 'connect_peer' && !operation.result.connected) {
+    return { label: 'Not connected', tone: 'warning' };
+  }
   if (operation.request.kind === 'send_onchain' && operation.stage === 'confirmed') {
     return { label: OPERATION_STAGE.confirmed, tone: 'success' };
   }

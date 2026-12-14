@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Operation } from '../../api/types';
 import { operation } from '../../test/operation-journal';
+import { outcomeLabel } from './labels';
 import { NOT_OBSERVED_YET, TIME_NOT_RECORDED, operationSteps } from './operation-steps';
 
 /** Fixture-built operation with test overrides; the contract validators are exercised elsewhere. */
@@ -11,6 +12,12 @@ const byId = (steps: ReturnType<typeof operationSteps>) => Object.fromEntries(st
 function recordedTimes(op: Operation): Set<string> {
   return new Set([op.created_at, op.updated_at, op.last_reconciled_at].filter((value): value is string => value !== null));
 }
+
+it('does not claim a connection when the node reports a disconnected peer', () => {
+  const op = operation('connect_peer', 'succeeded', 'completed', true);
+  expect(outcomeLabel(asOperation({ ...op, result: { ...op.result, connected: false } })))
+    .toEqual({ label: 'Not connected', tone: 'warning' });
+});
 
 describe('operation timeline steps', () => {
   it('shows an unknown, consumed payment without inventing dispatch or authorization times', () => {

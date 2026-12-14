@@ -14,7 +14,8 @@ import { DISPLAY_LOCALE } from '../../config';
 import { formatDurationSeconds } from '../../lib/duration';
 import { parseWireDecimal } from '../../lib/money';
 import { formatByteSize, formatBytes } from '../../lib/size';
-import { NETWORK_LABEL } from '../nodes/labels';
+import { NETWORK_LABEL, syncLabel } from '../nodes/labels';
+import { StateWord } from '../display/StateWord';
 import { useCurrentNode } from '../nodes/use-current-node';
 import { Sparkline } from '../overview/Sparkline';
 import { numberValue, unitValue } from '../display/quantity';
@@ -42,11 +43,26 @@ export function BitcoinOverview() {
   );
   const chainData = info.size_on_disk === null ? null : parseWireDecimal(info.size_on_disk);
   const uptime = info.uptime_seconds === null ? null : parseWireDecimal(info.uptime_seconds);
+  const synced = info.initial_block_download ? false : node.status.synced_to_chain;
   const content = (
     <WorkLayout
       asideLabel="Node details"
       main={
         <Flex direction="column" gap="lg">
+          <Section title="Chain">
+            <DetailList
+              items={[
+                { label: 'Chain sync', value: <StateWord state={{
+                  label: synced === false ? `Syncing · ${progress}` : syncLabel(synced),
+                  tone: synced === null ? 'unknown' : synced ? 'success' : 'info',
+                }} /> },
+                { label: 'Verification progress', value: progress },
+                { label: 'Block height', value: numberValue(info.blocks) },
+                { label: 'Headers', value: numberValue(info.headers) },
+                { label: 'Initial block download', value: info.initial_block_download ? 'Yes' : 'No' },
+              ]}
+            />
+          </Section>
           <Section title="Needs attention">
             <Flex direction="column" gap="sm">
               {mismatch && (
@@ -67,17 +83,6 @@ export function BitcoinOverview() {
                 <span>No warnings</span>
               )}
             </Flex>
-          </Section>
-          <Section title="Chain">
-            <DetailList
-              items={[
-                { label: 'Chain sync', value: info.initial_block_download ? `Syncing · ${progress}` : 'Synced' },
-                { label: 'Verification progress', value: progress },
-                { label: 'Block height', value: numberValue(info.blocks) },
-                { label: 'Headers', value: numberValue(info.headers) },
-                { label: 'Initial block download', value: info.initial_block_download ? 'Yes' : 'No' },
-              ]}
-            />
           </Section>
           <Section
             title="Network"

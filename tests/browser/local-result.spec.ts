@@ -51,7 +51,7 @@ for (const width of [390, 1440]) {
       const receipt = dialog.getByRole('region', { name: kind === 'create_invoice' ? 'Invoice receipt' : 'Address receipt' });
       await expect(receipt).toBeVisible();
       expect(await receipt.evaluate(element => element.parentElement?.firstElementChild === element)).toBe(true);
-      const state = receipt.getByText(kind === 'create_invoice' ? 'Unpaid' : 'Created', { exact: true });
+      const state = receipt.getByText(kind === 'create_invoice' ? 'Unpaid' : 'Address created', { exact: true });
       await expect(state).toHaveAttribute('data-app-status', kind === 'create_invoice' ? 'info' : 'success');
       const created = receipt.getByText(/^Created /);
       const payload = kind === 'create_invoice' ? fixture('create_invoice_result').bolt11 : fixture('new_address_result').address;
@@ -100,7 +100,7 @@ for (const width of [390, 1440]) {
       ]);
       await expect(copy).toHaveCount(1);
       const value = kind === 'create_invoice' ? fixture('create_invoice_result').bolt11 : fixture('new_address_result').address;
-      await expect(dialog.getByText(value, { exact: true })).toHaveCount(kind === 'create_invoice' ? 2 : 1);
+      await expect(dialog.getByText(value, { exact: true })).toHaveCount(1);
       if (process.env.LOCAL_RESULT_SHOTS && test.info().project.name === 'phone-390') {
         await page.screenshot({ path: `${process.env.LOCAL_RESULT_SHOTS}/${kind}-${width}.png` });
       }
@@ -136,9 +136,9 @@ for (const width of [390, 1440]) {
       await page.route(`**/api/v1/nodes/lnd-lab/operations/${completed.id}`, route => route.fulfill({ json: completed }));
       await page.goto(`/nodes/lnd-lab/operations?operation=${completed.id}`);
       const receipt = page.getByRole('region', { name: 'Invoice receipt' });
-      const label = { paid: 'Paid', expired: 'Expired', canceled: 'Canceled', unknown: 'State unknown', missing: 'Unpaid' }[state];
+      const label = { paid: 'Paid', expired: 'Expired', canceled: 'Canceled', unknown: 'State unknown', missing: 'State unknown' }[state];
       await expect(receipt.getByText(label, { exact: true })).toBeVisible();
-      const tone = { paid: 'success', expired: 'unknown', canceled: 'unknown', unknown: 'unknown', missing: 'info' }[state];
+      const tone = { paid: 'success', expired: 'unknown', canceled: 'unknown', unknown: 'unknown', missing: 'unknown' }[state];
       await expect(receipt.getByText(label, { exact: true })).toHaveAttribute('data-app-status', tone);
       await expect(receipt.getByText('Succeeded', { exact: true })).toHaveCount(0);
       if (state === 'paid' && process.env.LOCAL_RESULT_SHOTS && test.info().project.name === 'phone-390') {
@@ -198,6 +198,8 @@ test('invoice receipt uses request values, the session unit and the invoice stat
   await expect(receipt.getByText('3,123.456 sat', { exact: true })).toBeVisible();
   await expect(receipt.getByText('Unpaid', { exact: true })).toBeVisible();
   await expect(receipt.getByText('Pending', { exact: true })).toHaveCount(0);
+  await expect(page.getByText('Pending', { exact: true })).toHaveAttribute('data-app-status', 'warning');
+  await expect(page.getByText('No invoice reported yet.', { exact: false })).toHaveCount(0);
   await expect(receipt.getByText(/^Expires /)).toHaveText('Expires in 29 minutes · 12:30:00 UTC');
   await expect(receipt.getByText('Synthetic invoice', { exact: true })).toHaveCount(0);
   await page.getByRole('radiogroup', { name: 'Display unit' }).getByRole('radio', { name: 'BTC', exact: true }).click();
@@ -230,7 +232,7 @@ for (const kind of ['create_invoice', 'new_address'] as const) {
     expect(dimensions.fullWidth).toBeLessThanOrEqual(dimensions.width + 1);
     await expect(copy).toBeVisible();
     const body = dialog.locator('[data-ui="bottom-sheet-body"]');
-    const visibleTargets = [copy, receipt.getByText(kind === 'create_invoice' ? 'Unpaid' : 'Created', { exact: true }), receipt.getByText(/^Created /)];
+    const visibleTargets = [copy, receipt.getByText(kind === 'create_invoice' ? 'Unpaid' : 'Address created', { exact: true }), receipt.getByText(/^Created /)];
     if (kind === 'create_invoice') visibleTargets.push(receipt.getByText('2,500 sat', { exact: true }), receipt.getByText(/^Expires /));
     await expect(async () => {
       for (const target of visibleTargets) {
@@ -254,13 +256,11 @@ for (const kind of ['new_address', 'create_invoice'] as const) {
     await page.route(`**/api/v1/nodes/lnd-lab/operations/${completed.id}`, route => route.fulfill({ json: completed }));
     await page.goto(`/nodes/lnd-lab/operations/${completed.id}`);
     await expect(page.getByText(kind === 'new_address' ? 'Address created.' : 'Invoice created.', { exact: true })).toHaveCount(0);
-    await expect(page.getByText(kind === 'new_address' ? 'Address created' : 'Invoice created', { exact: true })).toHaveCount(0);
     await expect(page.getByText('Succeeded', { exact: true })).toHaveCount(0);
     const title = kind === 'new_address' ? 'Address operation' : 'Invoice operation';
     const heading = page.getByRole('heading', { name: title, exact: true });
     await expect(heading).toBeVisible();
-    await expect(heading.locator('..')).toHaveText(title);
-    await expect(page.getByRole('region', { name: 'Status', exact: true }).locator('dt').filter({ hasText: /^State$/ }).locator('xpath=following-sibling::dd[1]')).toHaveText('Created');
+    await expect(heading.locator('..').getByText(kind === 'new_address' ? 'Address created' : 'Invoice created', { exact: true })).toHaveAttribute('data-app-status', 'success');
     await expect(page.getByText('Not checked with the node yet', { exact: true })).toHaveCount(0);
     await expect(page.getByText('Last checked with the node', { exact: true })).toHaveCount(0);
     const value = kind === 'new_address' ? fixture('new_address_result').address : fixture('create_invoice_result').bolt11;
@@ -269,7 +269,7 @@ for (const kind of ['new_address', 'create_invoice'] as const) {
     for (const label of ['Review created', 'Sent to node', 'Last state change', 'Final outcome']) {
       await expect(page.getByRole('list', { name: 'Operation timeline' }).getByRole('listitem').filter({ hasText: label })).toBeVisible();
     }
-    await expect(page.getByRole('heading', { name: 'Review', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Reviewed action', expanded: false })).toBeVisible();
     if (kind === 'create_invoice') await expect(page.getByRole('heading', { name: 'Invoice details', exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Technical details', exact: true }).click();
     await expect(page.getByText(fixture(`${kind}_review`).digest, { exact: true })).toBeVisible();
@@ -283,8 +283,8 @@ test('a pending payment still shows its unobserved node check', async ({ page })
   await page.goto(`/nodes/lnd-lab/operations/${pending.id}`);
   await expect(page.getByRole('heading', { name: 'Payment operation', exact: true }).locator('..').getByText('Pending', { exact: true })).toBeVisible();
   await expect(page.getByText('In flight. The node has not reported a final outcome.', { exact: true })).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Status', exact: true }).locator('dt').filter({ hasText: /^State$/ }).locator('xpath=following-sibling::dd[1]')).toHaveText('Pending');
-  await expect(page.getByRole('heading', { name: 'Reviewed payment', exact: true })).toBeVisible();
+  await expect(page.getByText('Wait for the final outcome. Do not repeat this action.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Reviewed payment', expanded: false })).toBeVisible();
   await expect(page.getByText('Not checked with the node yet', { exact: true })).toBeVisible();
   await expect(page.getByText('Last checked with the node', { exact: true })).toBeVisible();
 });

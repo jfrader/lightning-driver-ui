@@ -19,6 +19,13 @@ const TONE: Record<OperationState, AlertTone> = {
   expired: 'info',
 };
 
+const NEXT: Partial<Record<OperationState, string>> = {
+  dispatching: 'Wait for the node to respond. Do not repeat this action.',
+  pending: 'Wait for the final outcome. Do not repeat this action.',
+  failed: 'Check the failure reason and reviewed action before retrying.',
+  expired: 'Start a new review to continue.',
+};
+
 /**
  * What the operator may rely on right now, with the last node check for node-observed kinds. The
  * state word lives in the page pill; this says what is known and what not to do. Unknown is never
@@ -39,6 +46,7 @@ export function OperationStatusNotice({ operation, unanswered }: OperationStatus
     <Alert tone={TONE[operation.state]}>
       <Flex direction="column" gap="xs">
         <span>{sentence}</span>
+        {NEXT[operation.state] && <span>{NEXT[operation.state]}</span>}
         {reconciliation !== null && <span>{reconciliation}</span>}
         {NODE_OBSERVED_KINDS[operation.request.kind] && <LastChecked at={operation.last_reconciled_at} />}
       </Flex>

@@ -86,7 +86,9 @@ describe.each(cases)('$kind route sheet', ({ kind, list, heading, entry, submit,
     const view = renderApp(`${listPath}/review/${current.id}?cursor=synthetic`);
     const dialog = await screen.findByRole('dialog', { name: OPERATION_KIND[kind] });
     expect(screen.getByRole('heading', { name: heading })).toBeInTheDocument();
-    await within(dialog).findByRole('heading', { name: 'Result' });
+    const receipt = kind === 'create_invoice' ? 'Invoice receipt' : kind === 'new_address' ? 'Address receipt' : null;
+    if (receipt) await within(dialog).findByRole('region', { name: receipt });
+    else await within(dialog).findByRole('heading', { name: 'Result' });
     await view.user.click(within(dialog).getByRole('button', { name: 'Close' }));
     await waitFor(() => expect(view.router.state.location.pathname).toBe(listPath));
     expect(view.router.state.location.search).toMatchObject({ cursor: 'synthetic' });
