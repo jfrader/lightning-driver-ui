@@ -1,6 +1,7 @@
 import type { ComponentPropsWithRef, ReactNode } from 'react';
-import { Button, type ButtonProps } from '@jfrader/ui';
+import type { ButtonProps } from '@jfrader/ui';
 import { createLink } from '@tanstack/react-router';
+import { Button } from './Button';
 import { wrappingControlText } from './control-styles';
 
 interface ButtonAnchorProps extends ComponentPropsWithRef<'a'> {

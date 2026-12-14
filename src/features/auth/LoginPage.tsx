@@ -1,6 +1,7 @@
 import { lazy, Suspense, useId, useRef, useState } from 'react';
 import { browserSupportsWebAuthn } from '@simplewebauthn/browser';
-import { Alert, Button, Flex, styled } from '@jfrader/ui';
+import { Alert, Flex, styled } from '@jfrader/ui';
+import { Button } from '../../components/Button';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { getRouteApi, useNavigate, useRouter } from '@tanstack/react-router';
 import type { AuthMethod, Session } from '../../api/types';

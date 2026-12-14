@@ -4,6 +4,7 @@ import { Morph } from '@jfrader/ui/morph';
 import type { NodeSummary } from '../../api/types';
 import { MONEY_ACTIONS } from '../../app/search';
 import { MoneySurface } from '../../app/lazy-screens';
+import { Button } from '../../components/Button';
 import { OverlayInvokerContext } from '../../components/overlay-invoker-context';
 import { useControlSize, useDesktopShell } from './use-shell-layout';
 import { visuallyHidden } from '../../components/visually-hidden';
@@ -34,7 +35,7 @@ export function GlobalMoneyActions({ node, nodeId }: { node: NodeSummary | null;
   const step = sheet.search.action ? `action:${sheet.search.action}` : 'menu';
   // Chrome, not a page action: the shortcut exists on a node workspace, never off it. A
   // monitor-only Bitcoin node and the screens without a node keep their own explanation instead of
-  // a permanently dead accent control. While the summary is unknown the control waits, disabled
+  // a permanently dead primary control. While the summary is unknown the control waits, disabled
   // with an announced reason, so it never opens an empty surface for a former or failed node.
   const money = nodeId !== null && node?.kind !== 'bitcoin';
   const waiting = nodeId !== null && node === null;
@@ -57,7 +58,7 @@ export function GlobalMoneyActions({ node, nodeId }: { node: NodeSummary | null;
             const mode = action === 'create_invoice' || action === 'new_address' ? 'receive' : 'send';
             sheet.update({ [mode]: 1, action });
           }}>
-          <Morph.Trigger ref={trigger} size={size} tone="accent" aria-label="Send and receive" disabled={waiting} aria-describedby={waiting ? reasonId : undefined}
+          <Morph.Trigger component={Button} ref={trigger} size={size} tone="accent" aria-label="Send and receive" disabled={waiting} aria-describedby={waiting ? reasonId : undefined}
             onPointerEnter={() => { void MoneySurface.preload?.(); }} onFocus={() => { void MoneySurface.preload?.(); }}>
             {desktop ? 'Send and receive' : <svg aria-hidden="true" width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M7 20V4m-4 4 4-4 4 4M17 4v16m-4-4 4 4 4-4" /></svg>}
           </Morph.Trigger>

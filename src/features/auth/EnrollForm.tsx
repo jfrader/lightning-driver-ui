@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
-import { Button, Flex, SegmentedControl, styled } from '@jfrader/ui';
+import { Flex, SegmentedControl, styled } from '@jfrader/ui';
+import { Button } from '../../components/Button';
 import { FormTextField } from '../../components/FormTextField';
 import { wrappingControlText } from '../../components/control-styles';
 import { useMutation } from '@tanstack/react-query';

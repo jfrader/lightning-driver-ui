@@ -1,8 +1,9 @@
-import { Button, type ButtonProps } from '@jfrader/ui';
+import type { ButtonProps } from '@jfrader/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { useLocation, useRouter } from '@tanstack/react-router';
 import { MONEY_ACTIONS, type MoneyAction } from '../../app/search';
 import { MoneySurface } from '../../app/lazy-screens';
+import { Button } from '../../components/Button';
 import { wrappingControlText } from '../../components/control-styles';
 import { prefetchOperationForm } from '../forms/prefetch-operation-form';
 import { useCurrentNode } from '../nodes/use-current-node';

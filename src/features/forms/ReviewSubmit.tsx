@@ -1,4 +1,5 @@
-import { Button, Flex } from '@jfrader/ui';
+import { Flex } from '@jfrader/ui';
+import { Button } from '../../components/Button';
 import { wrappingControlText } from '../../components/control-styles';
 import { SubmitFeedback } from '../operations/SubmitFeedback';
 import { useControlSize } from '../shell/use-shell-layout';
