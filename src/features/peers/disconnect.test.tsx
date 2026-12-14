@@ -73,7 +73,8 @@ describe('disconnect peer', () => {
   it('disables disconnect for a connected peer of a read-only node and says why', async () => {
     const { user } = renderApp(PEER_PATH(readOnlyNode.id));
 
-    expect((await withinSection('Peer')).getByTitle(PEER)).toBeInTheDocument();
+    const inspector = await withinSection(`Peer ${PEER.slice(0, 8)}…${PEER.slice(-6)}`);
+    expect(await inspector.findByTitle(PEER)).toBeInTheDocument();
     const disconnect = screen.getByRole('button', { name: 'Disconnect peer' });
     expect(disconnect).toBeDisabled();
     expect(disconnect).toHaveAccessibleDescription('This node is read-only.');

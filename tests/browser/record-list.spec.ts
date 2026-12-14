@@ -1,0 +1,91 @@
+import { expect, test } from '@playwright/test';
+import { scanAccessibility } from './accessibility';
+import { fixture, installSyntheticApi } from './synthetic-api';
+import { doubleText } from './text-size';
+
+const resources = [
+  { path: 'invoices', record: 'invoice', key: 'payment_hash', snapshot: fixture('invoices_page'), identity: 'Synthetic invoice', state: 'Unpaid' },
+  { path: 'payments', record: 'payment', key: 'payment_hash', snapshot: fixture('payments_page'), identity: '03444444…444444', state: 'Succeeded' },
+  { path: 'onchain', record: 'transaction', key: 'txid', snapshot: fixture('transactions_page'), identity: 'Sent', state: 'Unconfirmed' },
+  { path: 'peers', record: 'peer', key: 'pubkey', snapshot: fixture('peers_page'), identity: '03444444…444444', state: 'Connected' },
+] as const;
+
+for (const { path, record, key, snapshot, identity, state } of resources) {
+  const url = `/nodes/lnd-lab/${path}`;
+  const endpoint = `**/api/v1/nodes/lnd-lab/${record}s?*`;
+  const id = (key === 'pubkey' ? '02' : '') + 'c'.repeat(64);
+  const first = snapshot.items[0];
+  const items = [first, { ...first, [key]: id }];
+  const chunk = `${record[0].toUpperCase()}${record.slice(1)}Inspector`;
+
+  test(`${record}: keyboard selection, local detail, reload and focus return`, async ({ page }) => {
+    await installSyntheticApi(page);
+    await page.route(endpoint, route => route.fulfill({ json: { ...snapshot, items } }));
+    await page.goto(url);
+    const links = page.getByRole('link', { name: new RegExp(`Open ${record} `) });
+    await expect(links.first()).toContainText(identity);
+    await links.first().press('ArrowDown');
+    const selected = links.nth(1);
+    await expect(selected).toBeFocused();
+    await selected.press('ArrowUp');
+    await expect(links.first()).toBeFocused();
+    await expect(page).toHaveURL(url);
+    await links.first().press('ArrowDown');
+    await page.keyboard.press('Enter');
+    const inspector = page.getByRole('complementary', { name: `Selected ${record}` });
+    await expect(inspector).toBeFocused();
+    await expect(page).toHaveURL(`${url}?selected=${id}`);
+    await expect(selected).toHaveAttribute('aria-current', 'page');
+    await expect(links.first()).not.toHaveAttribute('aria-current');
+    const row = selected.locator('xpath=ancestor::*[self::li or self::tr][1]');
+    await expect(row).toHaveCSS('box-shadow', /inset/);
+    await expect(row.getByText(state, { exact: true }).locator('[data-status-marker]')).toHaveCount(1);
+    await expect(inspector.getByRole('heading').first()).toContainText(id.slice(0, 8));
+    await expect(inspector.getByText(state, { exact: true })).toBeVisible();
+    if (page.viewportSize()?.width === 390) await expect(inspector).toBeInViewport({ ratio: 0.95 });
+    await page.keyboard.press('Escape');
+    await expect(page).toHaveURL(url);
+    await expect(selected).toBeFocused();
+    await page.goBack();
+    await page.reload();
+    await expect(selected).toHaveAttribute('aria-current', 'page');
+    await expect(inspector.getByText(state, { exact: true })).toBeVisible();
+    const scan = await scanAccessibility(page);
+    expect(scan.violations.filter(v => v.impact === 'serious' || v.impact === 'critical')).toEqual([]);
+    await page.setViewportSize({ width: 320, height: 844 });
+    await expect(selected).toBeVisible();
+    await doubleText(page);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+  });
+
+  test(`${record}: failed inspector import stays local; paging retains inert rows`, async ({ page }) => {
+    await installSyntheticApi(page);
+    let releaseDetail!: () => void;
+    let releasePage!: () => void;
+    const detail = new Promise<void>(resolve => { releaseDetail = resolve; });
+    const next = new Promise<void>(resolve => { releasePage = resolve; });
+    await page.route(`**/${chunk}-*.js`, async route => {
+      await detail;
+      await route.abort();
+    });
+    await page.route(endpoint, async route => {
+      const paging = new URL(route.request().url()).searchParams.has('cursor');
+      if (paging) await next;
+      await route.fulfill({ json: { ...snapshot, items: paging ? [] : items, next_cursor: paging ? null : 'more' } });
+    });
+    await page.goto(`${url}?selected=${id}`);
+    const inspector = page.getByRole('complementary', { name: `Selected ${record}` });
+    await expect(inspector.getByRole('status')).toHaveText(`Loading ${record}…`);
+    await expect(page.getByTestId('page-cursor')).toHaveCount(0);
+    releaseDetail();
+    await expect(inspector.getByRole('alert')).toBeVisible();
+    await page.getByRole('button', { name: 'Next page' }).click();
+    await expect(inspector).toHaveCount(0);
+    await expect(page.getByText(`Loading ${record}s…`, { exact: true })).toBeVisible();
+    await expect(page.locator('[inert][data-retained="true"] [data-row-primary]')).toHaveCount(2);
+    releasePage();
+    await expect(page.locator('[data-row-primary]')).toHaveCount(0);
+    await page.goto(`${url}?selected=${id.replaceAll('c', 'e')}`);
+    await expect(inspector.getByText(`This ${record} is not on the loaded page.`)).toBeVisible();
+  });
+}
