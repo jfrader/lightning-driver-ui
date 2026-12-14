@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
-import { Alert, Button, Flex, Textarea } from '@jfrader/ui';
+import { Alert, Flex, Textarea } from '@jfrader/ui';
+import { Button } from '../../components/Button';
 import { useMutation } from '@tanstack/react-query';
 import { ApiError } from '../../api/errors';
 import { decodeInvoice } from '../../api/node-api';
@@ -9,7 +10,7 @@ import { formatMsat, formatMsatInput, msatToWireMsat, wireToMsat } from '../../l
 import { useDisplayUnit } from '../display/unit-context';
 import { AmountField, type AmountEntry } from '../forms/AmountField';
 import { createFieldError } from '../forms/create-errors';
-import { ReviewSubmit } from '../forms/ReviewSubmit';
+import { ActionForm } from '../forms/ActionForm';
 import { checkAmount, checkDescription, checkFeeCap, rangeText, type Checked } from '../forms/validation';
 import { useSubmitOperation } from '../operations/use-submit-operation';
 import { useControlSize } from '../shell/use-shell-layout';
@@ -80,10 +81,9 @@ export function PayInvoiceForm({ node, policy }: PayInvoiceFormProps) {
     if (bolt11 && bolt11.length <= BOLT11_MAX_LENGTH && !decode.isPending) decode.mutate(bolt11);
   };
 
-  const onReview = (event: FormEvent) => {
-    event.preventDefault();
+  const onReview = () => {
     setForm((current) => ({ ...current, submitted: true }));
-    if (!invoice || blocker || !maxFee.ok || !description.ok || (amount && !amount.ok) || submit.isPending) return;
+    if (!invoice || blocker || !maxFee.ok || !description.ok || (amount && !amount.ok)) return;
     submit.mutate({
       kind: 'pay_invoice',
       params: {
@@ -111,7 +111,7 @@ export function PayInvoiceForm({ node, policy }: PayInvoiceFormProps) {
             required
             sx={{ inlineSize: '100%' }}
           />
-          <Button type="submit" size={size} variant="outline" loading={decode.isPending} disabled={bolt11 === ''}>
+          <Button type="submit" size={size} tone="accent" variant={invoice ? 'outline' : 'solid'} loading={decode.isPending} disabled={bolt11 === ''}>
             Check invoice
           </Button>
           {decode.isError && !decodeFailure(decode.error) && <ErrorNotice error={decode.error} />}
@@ -120,38 +120,35 @@ export function PayInvoiceForm({ node, policy }: PayInvoiceFormProps) {
       {invoice && <DecodedInvoiceDetails invoice={invoice} />}
       {invoice && blocker && <Alert tone="warning" title={blocker} />}
       {invoice && !blocker && (
-        <form noValidate onSubmit={onReview}>
-          <Flex direction="column" gap="md">
-            {amountless && (
-              <AmountField
-                label="Amount"
-                value={form.amount}
-                onChange={(value) => setForm((current) => ({ ...current, amount: value }))}
-                description={`Allowed: ${rangeText(policy.pay_invoice_msat, 'msat', form.amount.unit)}`}
-                error={show(amount) ?? createFieldError(submit.error, 'amount', FIELDS)}
-                required
-              />
-            )}
+        <ActionForm onSubmit={onReview} label="Review payment" pending={submit.isPending} error={submit.error} nodeId={node.id} fields={FIELDS}>
+          {amountless && (
             <AmountField
-              label="Routing fee cap"
-              value={form.maxFee}
-              onChange={(value) => setForm((current) => ({ ...current, maxFee: value }))}
-              description={`Hard cap. The node will not pay more routing fee than this. At most ${maxCap}.`}
-              error={show(maxFee)}
+              label="Amount"
+              value={form.amount}
+              onChange={(value) => setForm((current) => ({ ...current, amount: value }))}
+              description={`Allowed: ${rangeText(policy.pay_invoice_msat, 'msat', form.amount.unit)}`}
+              error={show(amount) ?? createFieldError(submit.error, 'amount', FIELDS)}
               required
             />
-            {invoice.requires_description && (
-              <Textarea
-                label="Description"
-                value={form.description}
-                onValueChange={(value) => setForm((current) => ({ ...current, description: value }))}
-                error={show(description)}
-                required
-              />
-            )}
-            <ReviewSubmit label="Review payment" pending={submit.isPending} error={submit.error} nodeId={node.id} fields={FIELDS} />
-          </Flex>
-        </form>
+          )}
+          <AmountField
+            label="Routing fee cap"
+            value={form.maxFee}
+            onChange={(value) => setForm((current) => ({ ...current, maxFee: value }))}
+            description={`Node limit: ${maxCap}.`}
+            error={show(maxFee)}
+            required
+          />
+          {invoice.requires_description && (
+            <Textarea
+              label="Description"
+              value={form.description}
+              onValueChange={(value) => setForm((current) => ({ ...current, description: value }))}
+              error={show(description)}
+              required
+            />
+          )}
+        </ActionForm>
       )}
     </Flex>
   );

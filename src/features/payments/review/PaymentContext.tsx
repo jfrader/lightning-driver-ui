@@ -1,15 +1,15 @@
 import { styled } from '@jfrader/ui';
-import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
-import { balancesQueryOptions, nodePolicyQueryOptions } from '../../../api/node-queries';
-import type { Operation } from '../../../api/types';
+import { useSuspenseQuery } from '@tanstack/react-query';
+import type { Balances, NodePolicy, Operation } from '../../../api/types';
 import { ButtonLink } from '../../../components/ButtonLink';
 import { DetailList } from '../../../components/DetailList';
+import { Disclosure } from '../../../components/Disclosure';
 import { Section } from '../../../components/Section';
 import { formatInteger } from '../../../lib/money';
 import { publicPolicyQueryOptions } from '../../auth/queries';
 import { Amount } from '../../display/Amount';
 import { AmountRange } from '../../display/AmountRange';
-import { NotReported } from '../../display/NotReported';
+import { Stale } from '../../display/StateWord';
 import { useAuthMethod } from '../../auth/use-auth-method';
 import { REAUTH_LABEL } from '../../nodes/labels';
 import { isInFlight } from '../../operations/labels';
@@ -18,55 +18,46 @@ import { useControlSize } from '../../shell/use-shell-layout';
 
 const Note = styled.p(({ theme }) => ({ margin: 0, marginBlockEnd: theme.space[3], fontSize: theme.textSize.sm }));
 
-/** Placeholder for a read that is still loading, or that failed (the aside never blocks the review). */
-const placeholder = (pending: boolean) => (pending ? <NotReported>…</NotReported> : <NotReported />);
+interface PaymentContextProps {
+  operation: Operation;
+  policy: NodePolicy;
+  balances: Balances;
+}
 
-/** Context for the decision as observed by the server; none of it is a guarantee about this payment. */
-export function ReviewAside({ operation }: { operation: Operation }) {
+export function PaymentContext({ operation, policy, balances }: PaymentContextProps) {
   const size = useControlSize();
   const nodeId = operation.node_id;
-  const policy = useQuery(nodePolicyQueryOptions(nodeId));
-  const balances = useQuery(balancesQueryOptions(nodeId));
   const reauth = useSuspenseQuery(publicPolicyQueryOptions).data.reauth;
   const method = useAuthMethod();
   const unresolved = useOperationList(nodeId, { state: 'nonterminal', kind: 'pay_invoice' });
   const others = (unresolved.data?.items ?? []).filter(
     (item) => item.id !== operation.id && item.request.kind === 'pay_invoice' && isInFlight(item.state),
   );
-  const bounds = policy.data?.pay_invoice_msat;
 
   return (
     <>
-      <Section title="Node policy">
+      <Disclosure value="policy" label="Policy limits">
         <DetailList
           items={[
             {
               label: 'Payment amount limit',
               stacked: true,
-              value: bounds ? (
-                <AmountRange bounds={bounds} unit="msat" />
-              ) : (
-                placeholder(policy.isPending)
-              ),
+              value: <AmountRange bounds={policy.pay_invoice_msat} unit="msat" />,
             },
             {
               label: 'Highest allowed fee cap',
               numeric: true,
-              value: policy.data ? <Amount value={policy.data.max_routing_fee_msat} unit="msat" /> : placeholder(policy.isPending),
+              value: <Amount value={policy.max_routing_fee_msat} unit="msat" />,
             },
             { label: 'Confirmation', numeric: true, value: REAUTH_LABEL[method][reauth.mode] },
             {
               label: 'Channel spendable',
               numeric: true,
-              value: balances.data ? (
-                <Amount value={balances.data.channel_spendable_msat} unit="msat" />
-              ) : (
-                placeholder(balances.isPending)
-              ),
+              value: <>{balances.stale && <Stale />} <Amount value={balances.channel_spendable_msat} unit="msat" /></>,
             },
           ]}
         />
-      </Section>
+      </Disclosure>
       {others.length > 0 && (
         <Section title="Unresolved">
           <Note>

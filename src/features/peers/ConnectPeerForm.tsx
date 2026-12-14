@@ -1,9 +1,8 @@
-import { useState, type FormEvent } from 'react';
-import { Flex } from '@jfrader/ui';
+import { useState } from 'react';
 import { FormTextField } from '../../components/FormTextField';
 import { ExactNumberField } from '../../components/ExactNumberField';
 import { createFieldError } from '../forms/create-errors';
-import { ReviewSubmit } from '../forms/ReviewSubmit';
+import { ActionForm } from '../forms/ActionForm';
 import { checkHost, checkPort, checkPubkey, type Checked } from '../forms/validation';
 import { useSubmitOperation } from '../operations/use-submit-operation';
 import { splitPeerUri } from './peer-address';
@@ -35,45 +34,41 @@ export function ConnectPeerForm({ nodeId }: { nodeId: string }) {
     setForm((current) => (uri ? { ...current, ...uri } : { ...current, pubkey: value }));
   };
 
-  const onSubmit = (event: FormEvent) => {
-    event.preventDefault();
+  const onSubmit = () => {
     setForm((current) => ({ ...current, submitted: true }));
-    if (!pubkey.ok || !host.ok || !port.ok || submit.isPending) return;
+    if (!pubkey.ok || !host.ok || !port.ok) return;
     submit.mutate({ kind: 'connect_peer', params: { pubkey: pubkey.value, host: host.value, port: port.value } });
   };
 
   return (
-    <form noValidate onSubmit={onSubmit}>
-      <Flex direction="column" gap="md">
-        <FormTextField
-          label="Node public key"
-          description="Paste pubkey@host:port to fill all fields."
-          value={form.pubkey}
-          onValueChange={onPubkeyChange}
-          autoComplete="off"
-          spellCheck={false}
-          error={show(pubkey) ?? createFieldError(submit.error, 'peer', FIELDS)}
-          required
-        />
-        <FormTextField
-          label="Host"
-          value={form.host}
-          onValueChange={(value) => setForm((current) => ({ ...current, host: value }))}
-          autoComplete="off"
-          spellCheck={false}
-          error={show(host)}
-          required
-        />
-        <ExactNumberField
-          kind="whole"
-          label="Port"
-          value={form.port}
-          onValueChange={(value) => setForm((current) => ({ ...current, port: value }))}
-          error={show(port)}
-          required
-        />
-        <ReviewSubmit label="Review connection" pending={submit.isPending} error={submit.error} nodeId={nodeId} fields={FIELDS} />
-      </Flex>
-    </form>
+    <ActionForm onSubmit={onSubmit} label="Review connection" pending={submit.isPending} error={submit.error} nodeId={nodeId} fields={FIELDS}>
+      <FormTextField
+        label="Node public key"
+        description="Paste pubkey@host:port to fill all fields."
+        value={form.pubkey}
+        onValueChange={onPubkeyChange}
+        autoComplete="off"
+        spellCheck={false}
+        error={show(pubkey) ?? createFieldError(submit.error, 'peer', FIELDS)}
+        required
+      />
+      <FormTextField
+        label="Host"
+        value={form.host}
+        onValueChange={(value) => setForm((current) => ({ ...current, host: value }))}
+        autoComplete="off"
+        spellCheck={false}
+        error={show(host)}
+        required
+      />
+      <ExactNumberField
+        kind="whole"
+        label="Port"
+        value={form.port}
+        onValueChange={(value) => setForm((current) => ({ ...current, port: value }))}
+        error={show(port)}
+        required
+      />
+    </ActionForm>
   );
 }

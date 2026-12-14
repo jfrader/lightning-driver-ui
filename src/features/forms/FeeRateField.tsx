@@ -1,6 +1,8 @@
 import { Button, Flex } from '@jfrader/ui';
 import { Stale } from '../display/StateWord';
-import { Muted } from '../../components/text';
+import { Mono, Muted } from '../../components/text';
+import { LocalPending } from '../../components/PendingRegion';
+import { ErrorNotice } from '../../components/ErrorNotice';
 import { useQuery } from '@tanstack/react-query';
 import { feeEstimatesQueryOptions } from '../../api/node-queries';
 import type { AmountBounds, FeeEstimates } from '../../api/types';
@@ -34,6 +36,7 @@ export function FeeRateField({ nodeId, value, onChange, bounds, error }: FeeRate
   const reported = estimates.data ? ESTIMATES.filter(({ key }) => estimates.data[key] !== null) : [];
   return (
     <Flex direction="column" gap="sm">
+      {estimates.isPending && <LocalPending label="Loading fee estimates…" />}
       {estimates.data && reported.length > 0 && (
         <Flex wrap gap="sm" align="center">
           {reported.map(({ key, label }) => {
@@ -51,7 +54,7 @@ export function FeeRateField({ nodeId, value, onChange, bounds, error }: FeeRate
                 title={allowed ? undefined : "Outside this node's fee-rate limits."}
                 onClick={() => onChange(estimate.fee_rate_sat_vbyte)}
               >
-                {`${label} ${estimate.fee_rate_sat_vbyte} sat/vB${blocks}`}
+                {label} <Mono>{estimate.fee_rate_sat_vbyte} sat/vB</Mono>{blocks}
               </Button>
             );
           })}
@@ -73,7 +76,7 @@ export function FeeRateField({ nodeId, value, onChange, bounds, error }: FeeRate
           }) && <Muted size="sm">Outside this node's fee-rate limits: disabled.</Muted>}
         </Flex>
       )}
-      {estimates.isError && <Muted size="sm">No fee estimates reported.</Muted>}
+      {estimates.isError && <ErrorNotice error={estimates.error} onRetry={() => void estimates.refetch()} stale={!!estimates.data} />}
       <ExactNumberField
         kind="whole"
         label="Fee rate (sat/vB)"
