@@ -1,5 +1,6 @@
-import { CommandPalette, type CommandPaletteItemRecord } from '@jfrader/ui';
-import { useRef, useState } from 'react';
+import { CommandPalette, Kbd, styled, type CommandPaletteItemRecord } from '@jfrader/ui';
+import { vars as theme } from '@jfrader/tokens/vars';
+import { useRef, useState, type ComponentProps } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { fleetQueryOptions } from '../../api/node-queries';
@@ -9,10 +10,37 @@ import { useConfirmInFlight } from '../operations/confirming';
 import { FORM_DESTINATIONS } from './form-destinations';
 import { ACTION_SURFACES, GLOBAL_DESTINATIONS, NODE_DESTINATIONS, surfacesFor } from './nav-model';
 import { useShellNode } from './use-shell-node';
-import { TOUCH_TARGET } from '../../config';
+import { SHELL_QUERY, TOUCH_TARGET } from '../../config';
 import { useDesktopShell } from './use-shell-layout';
 import { createCommandFilter, rankCommands } from './command-ranking';
 import { useInspectorCommand } from './use-inspector-command';
+
+const Hints = styled.div({
+  display: 'none',
+  alignItems: 'center',
+  justifyContent: 'flex-end',
+  gap: theme.space[2],
+  padding: `${theme.space[2]} ${theme.space[4]}`,
+  borderBlockStart: `1px solid ${theme.color.border}`,
+  fontSize: theme.textSize.xs,
+  color: theme.color.textMuted,
+  [`@media ${SHELL_QUERY}`]: {
+    '[role="listbox"]:has([aria-selected="true"]) ~ &': { display: 'flex' },
+  },
+});
+
+function PaletteContent({ children, ...props }: ComponentProps<typeof CommandPalette.Content>) {
+  return (
+    <CommandPalette.Content {...props}>
+      {children}
+      <Hints aria-hidden="true">
+        <Kbd>↑↓</Kbd> Navigate
+        <Kbd>Enter</Kbd> Open
+        <Kbd>Esc</Kbd> Close
+      </Hints>
+    </CommandPalette.Content>
+  );
+}
 
 interface NavPaletteProps {
   open: boolean;
@@ -119,10 +147,39 @@ export function NavPalette({ open, onOpenChange, recency }: NavPaletteProps) {
         selected.current = true;
         item.run();
       }}
+      slots={{ content: PaletteContent }}
       slotProps={{
-        input: { onChange: (event) => setQuery(event.currentTarget.value) },
-        item: { sx: { minBlockSize: desktop ? undefined : TOUCH_TARGET } },
-        list: { key: resultOrderKey, sx: { maxBlockSize: 'min(60dvh, 520px)', scrollbarWidth: 'thin' } },
+        content: { sx: { '& > div': { borderColor: theme.color.borderStrong, boxShadow: theme.shadow.overlay } } },
+        input: {
+          onChange: (event) => setQuery(event.currentTarget.value),
+          sx: {
+            blockSize: 'auto',
+            minBlockSize: theme.space[12],
+            paddingBlock: theme.space[2],
+            backgroundColor: theme.color.surface,
+            borderBlockEndColor: theme.color.border,
+          },
+        },
+        group: { sx: {
+          '& > :first-child': {
+            paddingBlockStart: theme.space[3],
+            paddingInline: theme.space[3],
+            fontWeight: theme.fontWeight.semibold,
+          },
+        } },
+        item: { sx: {
+          minBlockSize: desktop ? `calc(${theme.space[8]} + ${theme.space[1]})` : TOUCH_TARGET,
+          paddingInline: theme.space[3],
+          '&[aria-disabled="true"]': { opacity: 1, color: theme.color.textMuted },
+          '&[aria-selected="true"]:not([aria-disabled="true"])': {
+            backgroundColor: theme.color.accentSoft,
+            boxShadow: `inset ${theme.space[1]} 0 ${theme.color.accent}`,
+            fontWeight: theme.fontWeight.semibold,
+            '@media (forced-colors: none)': { outline: 'none' },
+          },
+        } },
+        list: { key: resultOrderKey, sx: { maxBlockSize: 'min(60dvh, 520px)', scrollbarWidth: 'thin', paddingInline: theme.space[2] } },
+        empty: { sx: { paddingBlock: theme.space[8], overflowWrap: 'anywhere', overflow: 'auto' } },
       }}
     />
   );
