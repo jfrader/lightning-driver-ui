@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { Select, styled } from '@jfrader/ui';
 import { useQuery } from '@tanstack/react-query';
-import { useNavigate, useRouter } from '@tanstack/react-router';
+import { useNavigate } from '@tanstack/react-router';
 import { fleetQueryOptions } from '../../api/node-queries';
 import { TOUCH_TARGET } from '../../config';
 import { accessLabel, NODE_STATUS, nodeChoiceLabel } from '../nodes/labels';
 import { useConfirmInFlight } from '../operations/confirming';
-import { NODE_DESTINATIONS, surfacesFor } from './nav-model';
+import { isDestinationRoot, NODE_DESTINATIONS, surfacesFor } from './nav-model';
 import { useShellNode } from './use-shell-node';
 import { visuallyHidden } from '../../components/visually-hidden';
 
@@ -21,9 +21,7 @@ const Marker = styled.span<{ ready: boolean }>(({ theme, ready }) => ({ inlineSi
  */
 export function NodeChooser() {
   const locked = useConfirmInFlight();
-  const router = useRouter();
   const navigate = useNavigate();
-  const size = 'lg';
   const { nodeId, node, destination, pathname } = useShellNode();
   // The fleet feeds the open listbox only; every screen already has its own node summary.
   const [open, setOpen] = useState(false);
@@ -38,10 +36,7 @@ export function NodeChooser() {
   }
   options.push({ value: ALL_NODES, label: 'All nodes' });
 
-  const keepsDestination =
-    nodeId !== null &&
-    destination !== null &&
-    router.buildLocation({ to: NODE_DESTINATIONS[destination].to, params: { nodeId } }).pathname === pathname;
+  const keepsDestination = nodeId && destination && isDestinationRoot(pathname, nodeId, destination);
 
   return (
     <Choice>
@@ -50,7 +45,7 @@ export function NodeChooser() {
       value={nodeId ?? ALL_NODES}
       onOpenChange={setOpen}
       onValueChange={(next) => {
-        if (next === (nodeId ?? ALL_NODES)) return;
+        if (locked || next === (nodeId ?? ALL_NODES)) return;
         if (next === ALL_NODES) {
           void navigate({ to: '/fleet' });
           return;
@@ -64,7 +59,7 @@ export function NodeChooser() {
       }}
     >
       <Select.Label sx={visuallyHidden}>Node</Select.Label>
-      <Select.Trigger size={size} sx={{ inlineSize: '100%', minInlineSize: 0 }} title={node ? nodeChoiceLabel(node) : 'All nodes'}>
+      <Select.Trigger size="lg" sx={{ inlineSize: '100%', minInlineSize: 0 }} title={node ? nodeChoiceLabel(node) : nodeId ?? 'All nodes'}>
         {node && <Marker ready={node.status.status === 'online' && !node.read_only && node.kind !== 'bitcoin'} aria-hidden="true" />}
         <Select.Value sx={{ minInlineSize: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} />
       </Select.Trigger>

@@ -13,7 +13,6 @@ import { sessionQueryOptions } from '../auth/queries';
 import { ContentRegion } from './ContentRegion';
 import { NodeChooser } from './NodeChooser';
 import { PhoneTabs } from './PhoneTabs';
-import { SideNav } from './SideNav';
 import { usePalette } from './use-palette';
 import { MoneySheetContext } from './money-sheet-context';
 import { useOverlayEntry } from './use-overlay-entry';
@@ -21,6 +20,7 @@ import { useDesktopShell } from './use-shell-layout';
 import { useShellNode } from './use-shell-node';
 
 const CONTENT_ID = 'content';
+const SideNav = lazy(() => import('./SideNav').then((module) => ({ default: module.SideNav })));
 const NavPalette = lazy(() => import('./NavPalette').then((module) => ({ default: module.NavPalette })));
 const GlobalMoneySheet = lazy(() => import('./GlobalMoneySheet').then((module) => ({ default: module.GlobalMoneySheet })));
 const GlobalMoneyActions = lazy(() => import('./GlobalMoneyActions').then((module) => ({ default: module.GlobalMoneyActions })));
@@ -54,6 +54,7 @@ const Rail = styled.aside(({ theme }) => ({
   position: 'sticky',
   insetBlockStart: 0,
   blockSize: '100dvh',
+  overflowY: 'auto',
   display: 'flex',
   flexDirection: 'column',
   backgroundColor: theme.color.bgSoft,
@@ -61,27 +62,32 @@ const Rail = styled.aside(({ theme }) => ({
 }));
 
 const RailHead = styled.div(({ theme }) => ({
+  flexShrink: 0,
   boxSizing: 'border-box',
   minBlockSize: STRIP_HEIGHT,
   display: 'flex',
   alignItems: 'center',
+  paddingBlock: theme.space[2],
   paddingInline: theme.space[3],
   borderBlockEnd: `1px solid ${theme.color.border}`,
-}));
-
-const RailBody = styled.div(({ theme }) => ({
-  flex: 1,
-  overflowY: 'auto',
-  paddingBlock: theme.space[3],
-  paddingInline: theme.space[2],
+  '& [role="combobox"]': {
+    ...wrappingControlText('sm'),
+    fontSize: theme.textSize.sm,
+    fontWeight: theme.fontWeight.semibold,
+    color: theme.color.text,
+  },
+  '& [data-ui="select-value"]': { whiteSpace: 'normal', overflowWrap: 'anywhere' },
 }));
 
 const RailFoot = styled.div(({ theme }) => ({
+  marginBlockStart: 'auto',
   display: 'grid',
   gap: theme.space[2],
   paddingBlock: theme.space[3],
   paddingInline: theme.space[3],
   borderBlockStart: `1px solid ${theme.color.border}`,
+  '& [data-ui="segmented-control-track"]': { flexWrap: 'wrap' },
+  '& [data-ui="segmented-control-item"]': { minInlineSize: 'max-content' },
 }));
 
 const FootRow = styled.div(({ theme }) => ({
@@ -177,9 +183,7 @@ export function AppShell() {
               <RailHead>
                 <NodeChooser />
               </RailHead>
-              <RailBody>
-                <SideNav />
-              </RailBody>
+              <Suspense fallback={null}><SideNav /></Suspense>
               <RailFoot>
                 <ThemeChoice />
                 <FootRow>
