@@ -53,9 +53,17 @@ for (const { path, record, key, snapshot, identity, state } of resources) {
     const scan = await scanAccessibility(page);
     expect(scan.violations.filter(v => v.impact === 'serious' || v.impact === 'critical')).toEqual([]);
     await page.setViewportSize({ width: 320, height: 844 });
-    await expect(selected).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'Sections', exact: true })).toBeVisible();
+    await expect(selected.locator('xpath=ancestor::li[1]')).toBeVisible();
+    await expect(inspector.getByText(state, { exact: true })).toBeVisible();
+    const phoneFontSize = await selected.evaluate(link => parseFloat(getComputedStyle(link).fontSize));
     await doubleText(page);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+    const { fontSize, overflow } = await selected.evaluate(link => ({
+      fontSize: parseFloat(getComputedStyle(link).fontSize),
+      overflow: document.documentElement.scrollWidth - innerWidth,
+    }));
+    expect(fontSize).toBe(phoneFontSize * 2);
+    expect(overflow).toBeLessThanOrEqual(1);
   });
 
   test(`${record}: failed inspector import stays local; paging retains inert rows`, async ({ page }) => {
