@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { paymentsQueryOptions } from '../../api/node-queries';
 import { DetailList } from '../../components/DetailList';
 import { ErrorNotice } from '../../components/ErrorNotice';
-import { LoadingState } from '../../components/LoadingState';
+import { LocalPending } from '../../components/PendingRegion';
 import { Section } from '../../components/Section';
 import { ButtonLink } from '../../components/ButtonLink';
 import { UtcTime } from '../../components/UtcTime';
@@ -29,7 +29,7 @@ export function NodePaymentRecord({ nodeId, paymentHash }: NodePaymentRecordProp
   const size = useControlSize();
   return (
     <Section title="Node payment record">
-      {payments.isPending && <LoadingState label="Loading the node payment record" />}
+      {payments.isPending && <LocalPending label="Loading the node payment record…" />}
       {payments.isError && <ErrorNotice error={payments.error} onRetry={() => void payments.refetch()} />}
       {payments.data && !record && <Note>The node reports no payment with this hash on the newest payments page.</Note>}
       {record && (

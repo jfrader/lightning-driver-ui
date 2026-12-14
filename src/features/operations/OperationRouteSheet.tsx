@@ -4,7 +4,7 @@ import { useIsMutating, useQuery, useSuspenseQuery } from '@tanstack/react-query
 import { operationQueryOptions } from '../../api/node-queries';
 import type { OperationKind } from '../../api/types';
 import { OperationSheet } from '../../components/OperationSheet';
-import { LoadingState } from '../../components/LoadingState';
+import { LocalPending } from '../../components/PendingRegion';
 import { ErrorNotice } from '../../components/ErrorNotice';
 import { publicPolicyQueryOptions } from '../auth/queries';
 import { useCurrentNode } from '../nodes/use-current-node';
@@ -73,7 +73,7 @@ export function OperationReviewRoute({ list }: { list: OperationList }) {
   return (
     <OperationSheetContext value={{ onCreated: (created, unanswered) => navigation.review(created.id, unanswered), onUnanswered: navigation.unanswered, discard }}>
       <OperationSheet title={operation.data ? OPERATION_KIND[operation.data.request.kind] : 'Operation'} hasReview={operation.data === undefined || (operation.data.state === 'awaiting_confirmation' && !unanswered)} busy={busy} onClose={navigation.close} onDiscard={discard}>
-        {operation.isPending ? <LoadingState label="Loading operation" /> : operation.isError ? <ErrorNotice error={operation.error} onRetry={() => void operation.refetch()} /> : <OperationView operation={operation.data} node={navigation.node} unanswered={unanswered} />}
+        {operation.isPending ? <LocalPending label={`Loading operation ${operationId}…`} /> : operation.isError ? <ErrorNotice error={operation.error} onRetry={() => void operation.refetch()} /> : <OperationView operation={operation.data} node={navigation.node} unanswered={unanswered} />}
       </OperationSheet>
     </OperationSheetContext>
   );

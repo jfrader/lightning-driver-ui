@@ -3,7 +3,7 @@ import { Flex } from '@jfrader/ui';
 import { getRouteApi } from '@tanstack/react-router';
 import { operationQueryOptions } from '../../api/node-queries';
 import { ErrorNotice } from '../../components/ErrorNotice';
-import { LoadingState } from '../../components/LoadingState';
+import { PagePending } from '../../components/page-pending';
 import { usePageQueryPending } from '../../components/page-pending-context';
 import { publicPolicyQueryOptions } from '../auth/queries';
 import { useNodeLookup } from '../nodes/use-current-node';
@@ -31,7 +31,7 @@ export function OperationPage() {
   });
 
   usePageQueryPending(operation, `${nodeId}/${operationId}`);
-  if (operation.isPending) return <LoadingState label="Loading operation" />;
+  if (operation.isPending) return <PagePending />;
   if (operation.isError && !operation.data) return <ErrorNotice error={operation.error} onRetry={() => void operation.refetch()} />;
   if (!operation.data) return null;
 

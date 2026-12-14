@@ -11,7 +11,8 @@ import { DetailList } from '../../components/DetailList';
 import { ErrorNotice } from '../../components/ErrorNotice';
 import { Freshness } from '../../components/Freshness';
 import { InspectorLayout } from '../../components/InspectorLayout';
-import { LoadingState } from '../../components/LoadingState';
+import { LocalPending } from '../../components/PendingRegion';
+import { PagePending } from '../../components/page-pending';
 import { usePageQueryPending } from '../../components/page-pending-context';
 import { PagedList } from '../../components/PagedList';
 import { ROW_PRIMARY_LINK } from '../../components/row-link';
@@ -39,7 +40,12 @@ function TowerInspector({ nodeId, pubkey }: { nodeId: string; pubkey: string }) 
       Hide
     </ButtonLink>
   );
-  if (query.isPending) return <LoadingState label="Loading tower" />;
+  if (query.isPending) return (
+    <Section title="Tower" action={hide}>
+      <Identifier value={pubkey} label="Tower public key" />
+      <LocalPending label="Loading tower…" />
+    </Section>
+  );
   if (query.isError)
     return (
       <Section title="Tower" action={hide}>
@@ -103,6 +109,7 @@ function Towers({ nodeId }: { nodeId: string }) {
         inspectorLabel="Selected tower"
         list={
           <PagedList
+            identity={`${nodeId}/towers`}
             caption="Towers"
             query={towers}
             columns={[
@@ -144,11 +151,12 @@ export function WatchtowerClientPage() {
   return (
     <Flex direction="column" gap="lg">
       {query.isPending ? (
-        <LoadingState label="Loading watchtower client" />
-      ) : query.isError ? (
+        <PagePending />
+      ) : query.isError && !query.data ? (
         <ErrorNotice error={query.error} onRetry={() => void query.refetch()} />
       ) : (
         <>
+          {query.isError && <ErrorNotice error={query.error} stale onRetry={() => void query.refetch()} />}
           <Section title="Backups">
             <DetailList
               items={[

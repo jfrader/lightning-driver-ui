@@ -3,7 +3,7 @@ import { useIsMutating, useQuery, useSuspenseQuery } from '@tanstack/react-query
 import { operationQueryOptions } from '../../api/node-queries';
 import type { NodeSummary } from '../../api/types';
 import { ErrorNotice } from '../../components/ErrorNotice';
-import { LoadingState } from '../../components/LoadingState';
+import { LocalPending } from '../../components/PendingRegion';
 import { OperationSheet } from '../../components/OperationSheet';
 import { publicPolicyQueryOptions } from '../auth/queries';
 import { isInFlight, OPERATION_KIND } from '../operations/labels';
@@ -30,7 +30,7 @@ export function GlobalMoneySheet({ node }: { node: NodeSummary }) {
   const title = current ? OPERATION_KIND[current.request.kind] : 'Operation';
 
   let content: ReactNode;
-  if (operation.isPending) content = <LoadingState label="Loading operation" />;
+  if (operation.isPending) content = <LocalPending label={`Loading operation ${operationId ?? ''}…`} />;
   else if (operation.isError) content = <ErrorNotice error={operation.error} onRetry={() => void operation.refetch()} />;
   else content = <OperationView operation={operation.data} node={node} unanswered={unanswered} />;
 

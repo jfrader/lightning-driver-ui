@@ -134,6 +134,7 @@ export function FleetList({ cursor, onPage }: FleetListProps) {
   usePageQueryPending(fleet);
   return (
     <PagedList
+      identity="fleet"
       caption="Nodes"
       query={fleet}
       columns={listColumns}

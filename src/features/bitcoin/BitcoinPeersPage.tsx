@@ -65,6 +65,7 @@ export function BitcoinPeersPage() {
         inspectorLabel="Selected Bitcoin peer"
         list={
           <PagedList
+            identity={`${node.id}/bitcoin-peers`}
             caption="Bitcoin peers"
             query={peers}
             columns={[

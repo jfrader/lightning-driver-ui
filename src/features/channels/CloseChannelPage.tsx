@@ -5,7 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { getRouteApi } from '@tanstack/react-router';
 import { channelsQueryOptions } from '../../api/node-queries';
 import { ErrorNotice } from '../../components/ErrorNotice';
-import { LoadingState } from '../../components/LoadingState';
+import { LocalPending } from '../../components/PendingRegion';
 import { FlowFrame } from '../forms/FlowFrame';
 import { useCurrentNode } from '../nodes/use-current-node';
 import { ListLink } from '../operations/review/kind-links';
@@ -23,7 +23,7 @@ interface ChannelLookupProps {
 /** The channel is read from the node's channel list; there is no single-channel read (G-2). */
 function ChannelLookup({ nodeId, channelId, children }: ChannelLookupProps) {
   const channels = useQuery(channelsQueryOptions(nodeId, {}));
-  if (channels.isPending) return <LoadingState label="Loading the channel" />;
+  if (channels.isPending) return <LocalPending label="Loading the channel…" />;
   if (channels.isError) return <ErrorNotice error={channels.error} onRetry={() => void channels.refetch()} />;
   const channel = channels.data.items.find((item) => item.id === channelId);
   if (!channel) return <Alert tone="info" title="This channel is not on this node's channel list." />;

@@ -94,6 +94,7 @@ function LightningPeersPage() {
 
   const list = (
     <PagedList
+      identity={`${node.id}/peers`}
       caption="Peers"
       query={peers}
       columns={peerColumns}

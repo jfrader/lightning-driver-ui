@@ -14,7 +14,7 @@ Use one blinking block cursor for page-level loading. Keep the shell, navigation
 
 The cursor appears immediately when a page transition starts and remains visible through its loading transition. There is no appearance threshold or artificial minimum loading duration.
 
-Inspectors, list pagination and widget cards use local, nonanimated feedback instead: retain applicable previous content with subtle dimming and a busy state. Where no previous content exists, show a short literal loading status inside the existing region. Remove skeletons throughout these loading surfaces without changing mutation or button feedback.
+Inspectors, list pagination and widget cards use local, nonanimated feedback instead: retain applicable previous content, dim its chrome and mark the region busy. Where no previous content exists, show a short literal loading status inside the existing region. Remove skeletons throughout these loading surfaces without changing mutation or button feedback.
 
 ## User Stories
 
@@ -63,7 +63,7 @@ Inspectors, list pagination and widget cards use local, nonanimated feedback ins
 - Coordinate route-code and query readiness as one page-loading episode. Neither a lazy-to-query handoff nor overlapping prerequisites may remove and recreate the indicator.
 - Cancel superseded loading episodes when navigation changes. Completion of an older request must not reveal stale content or clear the latest destination’s pending state.
 - Preserve the content wrapper’s layout footprint during a pending transition. The absolute cursor must not create height, shift the shell or cause a collapse-and-expand scroll jump. Normal differences between completed page heights remain allowed.
-- Replace local skeletons with retained, subtly dimmed content when it belongs to the same node, resource and region. Dimming is static, preserves readable contrast and does not obscure error or freshness information.
+- Retain previous content only for the same node, resource and region. Keep text at full opacity in its semantic color with at least 4.5:1 contrast against its background, including errors and observation times. While showing retained content, display the region’s polite loading label above it without shifting the rows. Mute only surfaces, borders, dividers, markers and icons. Leave forced colors intact.
 - For local loads without applicable previous data, retain the region’s frame and heading and show a short literal status such as “Loading payments…”. Do not introduce local block cursors, spinners or replacement skeletons.
 - Retained list snapshots remain explicitly previous data until replacement succeeds. Preserve their actual observation timestamps; do not relabel them as the requested page. Prevent stale row actions and duplicate pager requests while allowing navigation away.
 - Never retain data across node boundaries. For a changed inspector selection, use the new selection’s identity with a local loading status rather than displaying the old record’s details under it.

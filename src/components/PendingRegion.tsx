@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useContext, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { keyframes } from '@emotion/react';
 import { styled } from '@jfrader/ui';
 import { vars as theme } from '@jfrader/tokens/vars';
@@ -23,8 +23,74 @@ const Cursor = styled.span({
   '@media (forced-colors: active)': { backgroundColor: 'CanvasText' },
 });
 
+type PendingRegionProps = { pending: boolean; label: string; children?: ReactNode } & (
+  | { mode?: 'page' }
+  | { mode: 'local'; identity: string; refreshing?: boolean }
+);
+
+/** Local identities include node/resource/selection; refreshing is silent, undimmed background work. */
+export function PendingRegion(props: PendingRegionProps) {
+  return props.mode === 'local'
+    ? <LocalRegion key={props.identity} {...props} />
+    : <PageRegion {...props} />;
+}
+
+const RetainedBody = styled.div({
+  '&[data-retained="true"]': {
+    pointerEvents: 'none',
+    '& :disabled': { opacity: 1 },
+    '@media (forced-colors: none)': {
+      '--ui-color-surface': theme.color.bg,
+      '--ui-color-surface-raised': theme.color.bg,
+      '--ui-color-border': theme.color.borderSubtle,
+      '--ui-color-border-control': theme.color.borderSubtle,
+      '& :is(svg, span[aria-hidden="true"]:empty)': { color: theme.color.borderStrong },
+      '& :is(th, td, hr)': { borderColor: theme.color.bgSoft },
+    },
+    '@media (forced-colors: active)': {
+      '& span[aria-hidden="true"]:empty': { outline: 'thin dashed CanvasText', outlineOffset: theme.space[1] },
+    },
+  },
+});
+const LocalStatus = styled.p({
+  margin: 0,
+  minBlockSize: '1lh',
+  color: theme.color.textMuted,
+  fontSize: theme.textSize.sm,
+});
+const PageBusyContext = createContext(false);
+const EMPTY_LOCAL_REGION_IDENTITY = 'empty-local-region';
+
+function LocalRegion({ pending, label, children, refreshing = false }: Extract<PendingRegionProps, { mode: 'local' }>) {
+  const pageBusy = useContext(PageBusyContext);
+  const snapshot = useRef<ReactNode>(undefined);
+  const hasSnapshot = useRef(false);
+  useLayoutEffect(() => {
+    if (!pending) {
+      snapshot.current = children;
+      hasSnapshot.current = true;
+    }
+  }, [pending, children]);
+  const retained = pending && hasSnapshot.current;
+  return (
+    <Frame data-testid="local-region">
+      <LocalStatus role="status" aria-live="polite" aria-atomic="true">{pending && !pageBusy ? label : ''}</LocalStatus>
+      <div aria-busy={pending || refreshing}>
+        <RetainedBody inert={pending} data-retained={retained}>
+          {pending ? snapshot.current : children}
+        </RetainedBody>
+      </div>
+    </Frame>
+  );
+}
+
+/** Literal fallback for a local region without a snapshot. */
+export function LocalPending({ label }: { label: string }) {
+  return <PendingRegion mode="local" identity={EMPTY_LOCAL_REGION_IDENTITY} pending label={label} />;
+}
+
 /** One page episode; callers aggregate code and blocking data before passing pending. */
-export function PendingRegion({ pending, label, children }: { pending: boolean; label: string; children: ReactNode }) {
+function PageRegion({ pending, label, children }: PendingRegionProps) {
   const reduced = useMediaQuery(REDUCED_MOTION_QUERY);
   const [entering, setEntering] = useState(pending);
   const body = useRef<HTMLDivElement>(null);
@@ -47,7 +113,7 @@ export function PendingRegion({ pending, label, children }: { pending: boolean; 
       <Frame data-testid="page-body" aria-busy={active} style={active ? { minHeight: height.current } : undefined}>
         <Body ref={body} inert={pending} data-phase={pending ? 'pending' : active ? 'entering' : 'ready'}
           onAnimationEnd={(event) => { if (event.target === event.currentTarget && !pending) setEntering(false); }}>
-          {children}
+          <PageBusyContext value={active}>{children}</PageBusyContext>
         </Body>
         {active && <Cursor data-testid="page-cursor" aria-hidden="true" />}
       </Frame>
