@@ -69,6 +69,15 @@ for (const width of [390, 1440]) {
         };
       });
       const label = `${screen.title} ${screen.state} ${width}`;
+      const sibling = page.getByRole('main').getByRole('navigation').getByRole('link', { name: screen.title, exact: true });
+      if (width === 390 && ('actionCount' in screen || screen.title.startsWith('Watchtower'))) {
+        await expect(sibling).toHaveAttribute('aria-current', 'page');
+        await expect(sibling).toBeInViewport({ ratio: 0.99 });
+        expect.soft(geometry.title.height, `${label}: no duplicate title row`).toBeLessThanOrEqual(1);
+        expect.soft(geometry.header.height, `${label}: only the actions take space`).toBe(geometry.cluster?.height ?? 0);
+      } else {
+        expect.soft(geometry.title.height, `${label}: standalone heading`).toBeGreaterThan(1);
+      }
       expect.soft(geometry.controls, `${label}: expected header actions`).toHaveLength('actionCount' in screen ? screen.actionCount ?? 0 : 0);
       const row = { ...screen, name: screen.title, width, contentRight, ...geometry,
         edgeDelta: geometry.cluster ? geometry.cluster.right - contentRight : geometry.header.right - contentRight,

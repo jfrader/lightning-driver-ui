@@ -2,6 +2,7 @@ import { Suspense, lazy } from 'react';
 import { styled } from '@jfrader/ui';
 import { Outlet, useSearch } from '@tanstack/react-router';
 import { useCachedQueryData } from '../../api/use-cached-query-data';
+import { wrappingControlText } from '../../components/control-styles';
 import { Wordmark } from '../../components/Wordmark';
 import { OverlayInvokerContext } from '../../components/overlay-invoker-context';
 import { APP_VERSION, SIDEBAR_WIDTH, STRIP_HEIGHT, TAB_BAR_HEIGHT, TAB_BAR_CLEARANCE, TOUCH_TARGET } from '../../config';
@@ -10,7 +11,6 @@ import { LogoutButton } from '../auth/LogoutButton';
 import { useSessionExpiry } from '../auth/use-session-expiry';
 import { sessionQueryOptions } from '../auth/queries';
 import { ContentRegion } from './ContentRegion';
-import { GroupLinks } from './GroupLinks';
 import { NodeChooser } from './NodeChooser';
 import { PhoneTabs } from './PhoneTabs';
 import { SideNav } from './SideNav';
@@ -108,36 +108,37 @@ const DesktopMain = styled.main(({ theme }) => ({
 }));
 
 const PhoneHeader = styled.header(({ theme }) => ({
-  display: 'grid',
-  gridTemplateColumns: 'minmax(0, 1fr)',
-  gap: theme.space[2],
-  paddingBlock: theme.space[3],
-  paddingInline: theme.space[4],
-  backgroundColor: theme.color.bgSoft,
-  borderBlockEnd: `1px solid ${theme.color.border}`,
-}));
-
-const PhoneHeaderRow = styled.div(({ theme }) => ({
   display: 'flex',
-  minInlineSize: 0,
   flexWrap: 'wrap',
   alignItems: 'center',
   gap: theme.space[2],
-  // The chooser keeps a usable minimum: below it, the row wraps instead of squeezing the selector to
-  // a sliver at 320 px or doubled text. The pill and the money action then share the second line.
-  '& > :first-child': { flex: '1 1 7rem', minInlineSize: 0, inlineSize: 'auto' },
-  '& > button': { flexShrink: 0 },
+  paddingBlock: theme.space[1],
+  paddingInline: theme.space[4],
+  backgroundColor: theme.color.bgSoft,
+  borderBlockEnd: `1px solid ${theme.color.border}`,
+  '& > :first-child': { flex: '1 1 50%' },
+  '& [role="combobox"]': {
+    ...wrappingControlText('lg'),
+    paddingInline: theme.space[1],
+    fontSize: theme.textSize.sm,
+  },
+  '& [data-ui="select-value"]': { whiteSpace: 'normal', overflowWrap: 'anywhere' },
+  '& > :first-child + div': { flexWrap: 'nowrap' },
+  '& > :first-child + div button': { paddingInline: theme.space[1], minInlineSize: TOUCH_TARGET },
+  '& > :first-child + div > button': { maxInlineSize: '6em', fontSize: theme.textSize.sm },
 }));
+
+const bottomClearance = `calc(${TAB_BAR_HEIGHT} + ${TAB_BAR_CLEARANCE} + env(safe-area-inset-bottom))`;
 
 const PhoneMain = styled.main(({ theme }) => ({
   boxSizing: 'border-box',
   inlineSize: '100%',
   paddingBlockStart: theme.space[4],
   paddingInline: theme.space[4],
-  paddingBlockEnd: `calc(${TAB_BAR_HEIGHT} + ${TAB_BAR_CLEARANCE} + env(safe-area-inset-bottom))`,
+  paddingBlockEnd: bottomClearance,
   '&:focus': { outline: 'none' },
   '& :is(a, button, input, select, textarea, [tabindex])': {
-    scrollMarginBlockEnd: `calc(${TAB_BAR_HEIGHT} + ${TAB_BAR_CLEARANCE} + env(safe-area-inset-bottom))`,
+    scrollMarginBlockEnd: bottomClearance,
   },
 }));
 
@@ -161,7 +162,7 @@ export function AppShell() {
   useSessionExpiry();
   if (!session) return null;
   const content = (
-    <ContentRegion>
+    <ContentRegion phone={!desktop}>
       <Outlet />
     </ContentRegion>
   );
@@ -200,10 +201,8 @@ export function AppShell() {
         ) : (
           <>
             <PhoneHeader>
-              <PhoneHeaderRow>
-                <NodeChooser />
-                <Suspense fallback={null}><NodeMoneyActions /></Suspense>
-              </PhoneHeaderRow>
+              <NodeChooser />
+              <Suspense fallback={null}><NodeMoneyActions /></Suspense>
             </PhoneHeader>
             <PhoneMain
               id={CONTENT_ID}
@@ -214,7 +213,6 @@ export function AppShell() {
                 }
               }}
             >
-              <GroupLinks />
               {content}
             </PhoneMain>
             <PhoneTabs />

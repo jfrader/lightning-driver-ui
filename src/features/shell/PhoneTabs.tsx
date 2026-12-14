@@ -37,9 +37,11 @@ const TabAnchor = styled.a(({ theme }) => ({
   overflowWrap: 'anywhere',
   textAlign: 'center',
   textDecoration: 'none',
+  '&:hover': { backgroundColor: theme.color.surfaceHover },
   '&[aria-current="page"]': {
+    backgroundColor: theme.color.accentSoft,
     borderBlockStartColor: theme.color.accent,
-    color: theme.color.accentText,
+    color: theme.color.text,
     fontWeight: theme.fontWeight.semibold,
   },
   '&:focus-visible': { outline: `2px solid ${theme.color.focusRing}`, outlineOffset: '-2px' },
@@ -61,29 +63,11 @@ export function PhoneTabs() {
   return (
     <Bar aria-label="Sections">
       {phoneTabsFor(node).map((tab) => {
-        const current = tab.key === active ? 'page' : undefined;
-        if (tab.destination === null) {
-          return (
-            <Tab key={tab.key} activeOptions={EXACT} to={tab.key === 'fleet' ? '/fleet' : '/more'} aria-current={current}>
-              {tab.label}
-            </Tab>
-          );
-        }
-        if (tabNodeId === null) {
-          return (
-            <Tab key={tab.key} activeOptions={EXACT} to="/" aria-current={current}>
-              {tab.label}
-            </Tab>
-          );
-        }
+        const route = tab.destination && tabNodeId
+          ? { to: NODE_DESTINATIONS[tab.destination].to, params: { nodeId: tabNodeId } }
+          : { to: tab.key === 'fleet' ? '/fleet' : tab.key === 'more' ? '/more' : '/' } as const;
         return (
-          <Tab
-            key={tab.key}
-            activeOptions={EXACT}
-            to={NODE_DESTINATIONS[tab.destination].to}
-            params={{ nodeId: tabNodeId }}
-            aria-current={current}
-          >
+          <Tab key={tab.key} activeOptions={EXACT} {...route} aria-current={tab.key === active ? 'page' : undefined}>
             {tab.label}
           </Tab>
         );
