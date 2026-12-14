@@ -1,5 +1,5 @@
-import { useState, type FormEvent } from 'react';
-import { Alert, Flex } from '@jfrader/ui';
+import { useState } from 'react';
+import { Alert } from '@jfrader/ui';
 import { Mono } from '../../components/text';
 import type { Channel, NodePolicy } from '../../api/types';
 import { DetailList } from '../../components/DetailList';
@@ -7,7 +7,7 @@ import { Amount } from '../display/Amount';
 import { Identifier } from '../display/Identifier';
 import { StateWord } from '../display/StateWord';
 import { FeeRateField } from '../forms/FeeRateField';
-import { ReviewSubmit } from '../forms/ReviewSubmit';
+import { ActionForm } from '../forms/ActionForm';
 import { checkFeeRate } from '../forms/validation';
 import { useSubmitOperation } from '../operations/use-submit-operation';
 import { CHANNEL_STATE, channelName } from './labels';
@@ -24,35 +24,32 @@ export function CloseChannelForm({ nodeId, channel, policy }: CloseChannelFormPr
   const submit = useSubmitOperation(nodeId);
   const feeRate = checkFeeRate(form.feeRate, policy.fee_rate_sat_vbyte);
 
-  const onSubmit = (event: FormEvent) => {
-    event.preventDefault();
+  const onSubmit = () => {
     setForm((current) => ({ ...current, submitted: true }));
-    if (!feeRate.ok || submit.isPending) return;
+    if (!feeRate.ok) return;
     submit.mutate({ kind: 'close_channel', params: { channel_id: channel.id, fee_rate_sat_vbyte: feeRate.value.toString() } });
   };
 
   return (
-    <form noValidate onSubmit={onSubmit}>
-      <Flex direction="column" gap="md">
-        <DetailList
-          items={[
-            { label: 'Channel', value: <Mono size="sm" wrap>{channelName(channel)}</Mono> },
-            { label: 'State', value: <StateWord state={CHANNEL_STATE[channel.state]} /> },
-            { label: 'Capacity', numeric: true, value: <Amount value={channel.capacity_sat} unit="sat" /> },
-            { label: 'Local balance', numeric: true, value: <Amount value={channel.local_msat} unit="msat" /> },
-            { label: 'Peer', stacked: true, value: <Identifier value={channel.peer_pubkey} label="Peer" /> },
-          ]}
-        />
-        <Alert tone="warning" title="Cooperative close only. The peer must be online." />
-        <FeeRateField
-          nodeId={nodeId}
-          value={form.feeRate}
-          onChange={(value) => setForm((current) => ({ ...current, feeRate: value }))}
-          bounds={policy.fee_rate_sat_vbyte}
-          error={form.submitted && !feeRate.ok ? feeRate.error : undefined}
-        />
-        <ReviewSubmit label="Review close" tone="danger" pending={submit.isPending} error={submit.error} nodeId={nodeId} />
-      </Flex>
-    </form>
+    <ActionForm onSubmit={onSubmit} label="Review close" tone="danger" pending={submit.isPending} error={submit.error} nodeId={nodeId}>
+      <DetailList
+        items={[
+          { label: 'Channel', value: <Mono size="sm" wrap>{channelName(channel)}</Mono> },
+          { label: 'State', value: <StateWord state={CHANNEL_STATE[channel.state]} /> },
+          { label: 'Capacity', numeric: true, value: <Amount value={channel.capacity_sat} unit="sat" /> },
+          { label: 'Local balance', numeric: true, value: <Amount value={channel.local_msat} unit="msat" /> },
+          { label: 'Remote balance', numeric: true, value: <Amount value={channel.remote_msat} unit="msat" /> },
+          { label: 'Peer', stacked: true, value: <Identifier value={channel.peer_pubkey} label="Peer" /> },
+        ]}
+      />
+      <Alert tone="warning" title="Cooperative close only. The peer must be online." />
+      <FeeRateField
+        nodeId={nodeId}
+        value={form.feeRate}
+        onChange={(value) => setForm((current) => ({ ...current, feeRate: value }))}
+        bounds={policy.fee_rate_sat_vbyte}
+        error={form.submitted && !feeRate.ok ? feeRate.error : undefined}
+      />
+    </ActionForm>
   );
 }

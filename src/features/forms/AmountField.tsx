@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { SegmentedControl, styled } from '@jfrader/ui';
 import { ExactNumberField } from '../../components/ExactNumberField';
+import { Mono } from '../../components/text';
 import { isKeyOf, keysOf } from '../../lib/guards';
 import { PLAIN_DECIMAL_HINT, UNIT_LABEL, formatInteger, formatMsatInput, parseAmountInput, type DisplayUnit } from '../../lib/money';
 import { useControlSize } from '../shell/use-shell-layout';
@@ -54,14 +55,14 @@ function readback(entry: AmountEntry): string | null {
 export function AmountField({ label, value, onChange, description, error, required }: AmountFieldProps) {
   const [unitBlocked, setUnitBlocked] = useState(false);
   const size = useControlSize();
-  const hint = [readback(value) ?? PLAIN_DECIMAL_HINT, description].filter(Boolean).join(' · ');
+  const exact = readback(value);
   const fieldError = unitBlocked ? UNIT_BLOCKED : error;
   return (
     <AmountRow>
       <ExactNumberField
         kind="decimal"
         label={`${label} (${UNIT_LABEL[value.unit]})`}
-        description={hint}
+        description={<>{exact ? <Mono wrap>{exact}</Mono> : PLAIN_DECIMAL_HINT}{description && ` · ${description}`}</>}
         value={value.text}
         onValueChange={(text) => {
           setUnitBlocked(false);

@@ -134,6 +134,25 @@ describe('connect peer form', () => {
 });
 
 describe('open channel form', () => {
+  it('keeps a typed fee rate while estimates load, fail and retry', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    server.use(http.get(api('/nodes/:nodeId/fee-estimates'), async () => {
+      await gate;
+      return HttpResponse.json(safeError('storage_unavailable', 'Storage is unavailable.'), { status: 503 });
+    }));
+    const { user } = renderApp('/nodes/lnd-lab/channels/new');
+    const input = await screen.findByLabelText(/^Fee rate/);
+    expect(input.closest('form')?.querySelector('[aria-busy="true"]')).toBeInTheDocument();
+    await user.type(input, '7');
+    release();
+    const retry = await screen.findByRole('button', { name: 'Try again' });
+    server.use(http.get(api('/nodes/:nodeId/fee-estimates'), () => HttpResponse.json(fixture('fee_estimates'))));
+    await user.click(retry);
+    await screen.findByRole('button', { name: /^Normal/ });
+    expect(input).toHaveValue('7');
+  });
+
   it('prefills the peer from the peer inspector and says whether it is connected', async () => {
     renderApp(`/nodes/lnd-lab/channels/new?peer=${PEER}`);
     expect(await screen.findByLabelText(/^Peer public key/)).toHaveValue(PEER);
@@ -157,6 +176,7 @@ describe('close channel form', () => {
     const { user } = renderApp(`/nodes/lnd-lab/channels/${CHANNEL.id}/close`);
     expect(await screen.findByText('Cooperative close only. The peer must be online.')).toBeInTheDocument();
     expect(within(screen.getByRole('dialog')).getByText('Capacity').nextElementSibling).toHaveTextContent('1,000,000 sat');
+    expect(within(screen.getByRole('dialog')).getByText('Remote balance').nextElementSibling).toHaveTextContent('499,999.877 sat');
 
     await user.type(screen.getByLabelText(/^Fee rate/), '2');
     await user.click(screen.getByRole('button', { name: 'Review close' }));

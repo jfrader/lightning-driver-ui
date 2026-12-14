@@ -76,15 +76,58 @@ describe('payment review', () => {
     expect(screen.getByText('Not sent')).toBeInTheDocument();
     expect(screen.getByText(/^expires/)).toHaveTextContent('expires 12:05:00 UTC');
     expect(screen.getByText('Pay Lightning invoice').nextElementSibling).toHaveTextContent('2,500 sat');
-    expect(screen.getByText('Hard cap')).toBeInTheDocument();
-    expect(screen.getByText('at most 0.04% of amount')).toBeInTheDocument();
-    expect(screen.getByText('Total').nextElementSibling).toHaveTextContent('at most 2,501 sat');
+    const fee = screen.getByText('Maximum routing fee').nextElementSibling;
+    expect(fee).toHaveTextContent('1 sat');
+    expect(fee).toHaveTextContent('0.04%');
+    expect(screen.getByText('Maximum total').nextElementSibling).toHaveTextContent('2,501 sat');
+    expect(screen.queryByText(/Hard cap|at most/)).not.toBeInTheDocument();
     expect(screen.getByTitle(RECIPIENT)).toHaveTextContent(RECIPIENT);
     expect(screen.getByText('Description').nextElementSibling).toHaveTextContent('Synthetic payment');
     expect(screen.getByRole('button', { name: 'Discard review' })).toBeEnabled();
 
+    const limits = screen.getByRole('button', { name: 'Policy limits' });
+    expect(limits).toHaveAttribute('aria-expanded', 'false');
+    await user.click(limits);
+    expect(screen.getByText('Highest allowed fee cap').nextElementSibling).toHaveTextContent('100 sat');
     await openTechnicalDetails(user);
     expect(screen.getByText('Invoice expires').nextElementSibling).toHaveTextContent('13:00:00');
+  });
+
+  it.each(['amount_msat', 'max_fee_msat'])('never totals an absent %s as zero', async (field) => {
+    const created = review();
+    Object.assign(field === 'amount_msat' ? created.review : created.review.fee, { [field]: null });
+    mockJournal({ created });
+    renderApp(PATH);
+    expect((await screen.findByText('Maximum total')).nextElementSibling).toHaveTextContent('Not reported');
+  });
+
+  it.each(['fee', 'digest', 'balance', 'freshness', 'policy', 'description'])('requires a new review after a %s change', async (field) => {
+    const created = review();
+    const calls = mockJournal({ created });
+    const { queryClient } = renderApp(PATH);
+    await screen.findByRole('button', { name: 'Pay with passkey' });
+    const updated = review();
+    act(() => {
+      if (field === 'balance' || field === 'freshness') {
+        const change = field === 'balance' ? { channel_spendable_msat: '4000000' } : { stale: true };
+        queryClient.setQueryData(nodeKeys.detail(created.node_id, 'balances'), { ...fixture('balances'), ...change });
+      } else if (field === 'policy') {
+        queryClient.setQueryData(nodeKeys.detail(created.node_id, 'policy'), { ...fixture('node_policy'), revision: 'new' });
+      } else if (field === 'description') {
+        const bolt11 = fixture('pay_invoice_request').params.bolt11;
+        queryClient.setQueryData([...nodeKeys.detail(created.node_id, 'decode'), bolt11], { ...fixture('decode'), description: 'Replaced' });
+      } else {
+        if (field === 'fee') updated.review.fee.max_fee_msat = '2000';
+        else updated.review.digest = 'f'.repeat(64);
+        queryClient.setQueryData(nodeKeys.operation(created.node_id, created.id), updated);
+      }
+    });
+    await screen.findByText('Start a new review');
+    expect(screen.getByText('Description').nextElementSibling).toHaveTextContent('Synthetic payment');
+    expect(screen.getByText('Maximum total').nextElementSibling).toHaveTextContent('2,501 sat');
+    expect(screen.queryByRole('button', { name: 'Pay with passkey' })).not.toBeInTheDocument();
+    expect(calls.authorizes).toEqual([]);
+    expect(calls.confirms).toEqual([]);
   });
 
   it('takes the description from the request when the operation carries one', async () => {
@@ -94,6 +137,20 @@ describe('payment review', () => {
     renderApp(PATH);
     await screen.findByRole('button', { name: 'Pay with passkey' });
     expect(screen.getByText('Description').nextElementSibling).toHaveTextContent('Reviewed text from the request');
+  });
+
+  it('keeps a balance failure local and checks it again before enabling confirmation', async () => {
+    mockJournal({ created: review() });
+    server.use(http.get(api('/nodes/:nodeId/balances'), () =>
+      HttpResponse.json(safeError('storage_unavailable', 'Storage is unavailable.'), { status: 503 }),
+    ));
+    const { user } = renderApp(PATH);
+    await screen.findByText('Storage is unavailable.');
+    expect(screen.getByText('Maximum total').nextElementSibling).toHaveTextContent('2,501 sat');
+    expect(screen.queryByRole('button', { name: 'Pay with passkey' })).not.toBeInTheDocument();
+    server.use(http.get(api('/nodes/:nodeId/balances'), () => HttpResponse.json(fixture('balances'))));
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    await screen.findByRole('button', { name: 'Pay with passkey' });
   });
 
   it.each([
@@ -135,7 +192,7 @@ describe('node switching during a confirmation', () => {
         return HttpResponse.json({ ...review(), state: 'pending', stage: 'submitted' }, { status: 202 });
       }),
     );
-    const { user } = renderApp(PATH);
+    const { user, queryClient } = renderApp(PATH);
     const chooser = await screen.findByRole('combobox', { name: 'Node' });
     expect(chooser).toBeEnabled();
 
@@ -145,6 +202,10 @@ describe('node switching during a confirmation', () => {
     await waitFor(() => expect(screen.getByRole('combobox', { name: 'Node' })).toBeDisabled());
     expect(screen.getByText('Sending…')).toBeInTheDocument();
 
+    await act(async () => {
+      queryClient.setQueryData(nodeKeys.detail(review().node_id, 'balances'), { ...fixture('balances'), stale: true });
+    });
+    expect(screen.queryByText('Start a new review')).not.toBeInTheDocument();
     gate.resolve();
     await waitFor(() => expect(screen.getByRole('combobox', { name: 'Node' })).toBeEnabled());
     expect(screen.queryByText('Sending…')).not.toBeInTheDocument();

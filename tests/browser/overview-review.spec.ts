@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import examples from '../../contract/examples.v1.json' with { type: 'json' };
 import { fixture, installSyntheticApi, operation, unresolvedOperation } from './synthetic-api';
 import { expectNoHorizontalOverflow, isPhone } from './support';
+import { scanAccessibility } from './accessibility';
 
 /** The phone review's primary action must clear the fixed tab bar by at least this much. */
 const TAB_BAR_CLEARANCE_PX = 12;
@@ -120,6 +121,27 @@ test('phone review keeps keyboard focus clear when content above it grows', asyn
     main.style.paddingBlockStart = '8rem';
   }));
   await expectPaymentClearance(page);
+});
+
+test('the payment ledger stays aligned above the optional policy and technical details', async ({ page }) => {
+  await installSyntheticApi(page);
+  await page.goto(REVIEW_PATH);
+  const policy = page.getByRole('button', { name: 'Policy limits' });
+  await expect(policy).toHaveAttribute('aria-expanded', 'false');
+  const edges = [];
+  for (const value of ['2,500 sat', '1 sat', '2,501 sat']) {
+    const figure = page.getByText(value, { exact: true }).first();
+    await expect(figure).toHaveCSS('font-family', /^"?Geist Mono/);
+    await expect(figure).toHaveCSS('font-variant-numeric', 'tabular-nums');
+    edges.push(await figure.evaluate(element => element.getBoundingClientRect().right));
+  }
+  expect(Math.max(...edges) - Math.min(...edges)).toBeLessThanOrEqual(1);
+  await policy.click();
+  await expect(page.getByText('Payment amount limit')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Technical details' })).toHaveAttribute('aria-expanded', 'false');
+  await expectNoHorizontalOverflow(page);
+  const { violations } = await scanAccessibility(page);
+  expect(violations.filter(({ impact }) => impact === 'critical' || impact === 'serious')).toEqual([]);
 });
 
 test('the full recipient wraps inside the consent block without clipping', async ({ page }) => {

@@ -1,5 +1,5 @@
-import { useState, type FormEvent } from 'react';
-import { Flex, SegmentedControl, Select } from '@jfrader/ui';
+import { useState } from 'react';
+import { SegmentedControl, Select } from '@jfrader/ui';
 import { FormTextField } from '../../components/FormTextField';
 import { useQuery } from '@tanstack/react-query';
 import { peersQueryOptions } from '../../api/node-queries';
@@ -9,7 +9,7 @@ import { useDisplayUnit } from '../display/unit-context';
 import { AmountField, type AmountEntry } from '../forms/AmountField';
 import { createFieldError } from '../forms/create-errors';
 import { FeeRateField } from '../forms/FeeRateField';
-import { ReviewSubmit } from '../forms/ReviewSubmit';
+import { ActionForm } from '../forms/ActionForm';
 import { checkAmount, checkFeeRate, checkPubkey, rangeText, type Checked } from '../forms/validation';
 import { useSubmitOperation } from '../operations/use-submit-operation';
 import { useControlSize } from '../shell/use-shell-layout';
@@ -68,10 +68,9 @@ export function OpenChannelForm({ nodeId, policy, initialPeer = '' }: OpenChanne
     if (value) setForm((current) => ({ ...current, peer: value }));
   };
 
-  const onSubmit = (event: FormEvent) => {
-    event.preventDefault();
+  const onSubmit = () => {
     setForm((current) => ({ ...current, submitted: true }));
-    if (!peer.ok || !amount.ok || !feeRate.ok || submit.isPending) return;
+    if (!peer.ok || !amount.ok || !feeRate.ok) return;
     submit.mutate({
       kind: 'open_channel',
       params: {
@@ -84,53 +83,50 @@ export function OpenChannelForm({ nodeId, policy, initialPeer = '' }: OpenChanne
   };
 
   return (
-    <form noValidate onSubmit={onSubmit}>
-      <Flex direction="column" gap="md">
-        {/* Always rendered: inserting the picker after the peers read would shift every field below it. */}
-        <Select
-          label="Peer"
-          size={size}
-          options={[
-            { value: '', label: peers.isPending ? 'Loading peers…' : peers.isError ? 'Peers not loaded' : peerItems.length > 0 ? 'Choose a peer' : 'No peers on this node' },
-            ...peerItems.map((item) => ({ value: item.pubkey, label: peerChoiceLabel(item) })),
-          ]}
-          value={picked?.pubkey ?? ''}
-          onValueChange={choosePeer}
-        />
-        <FormTextField
-          label="Peer public key"
-          description={connection ?? undefined}
-          value={form.peer}
-          onValueChange={(value) => setForm((current) => ({ ...current, peer: value }))}
-          autoComplete="off"
-          spellCheck={false}
-          error={show(peer) ?? createFieldError(submit.error, 'peer', FIELDS)}
-          required
-        />
-        <AmountField
-          label="Channel size"
-          value={form.amount}
-          onChange={(value) => setForm((current) => ({ ...current, amount: value }))}
-          description={`Allowed: ${rangeText(policy.open_channel_sat, 'sat', form.amount.unit)}`}
-          error={show(amount) ?? createFieldError(submit.error, 'amount', FIELDS)}
-          required
-        />
-        <SegmentedControl
-          label="Visibility"
-          size={size}
-          options={VISIBILITY}
-          value={form.visibility}
-          onValueChange={(value) => setForm((current) => ({ ...current, visibility: value === 'private' ? 'private' : 'public' }))}
-        />
-        <FeeRateField
-          nodeId={nodeId}
-          value={form.feeRate}
-          onChange={(value) => setForm((current) => ({ ...current, feeRate: value }))}
-          bounds={policy.fee_rate_sat_vbyte}
-          error={show(feeRate)}
-        />
-        <ReviewSubmit label="Review channel open" pending={submit.isPending} error={submit.error} nodeId={nodeId} fields={FIELDS} />
-      </Flex>
-    </form>
+    <ActionForm onSubmit={onSubmit} label="Review channel open" pending={submit.isPending} error={submit.error} nodeId={nodeId} fields={FIELDS}>
+      {/* Always rendered: inserting the picker after the peers read would shift every field below it. */}
+      <Select
+        label="Peer"
+        size={size}
+        options={[
+          { value: '', label: peers.isPending ? 'Loading peers…' : peers.isError ? 'Peers not loaded' : peerItems.length > 0 ? 'Choose a peer' : 'No peers on this node' },
+          ...peerItems.map((item) => ({ value: item.pubkey, label: peerChoiceLabel(item) })),
+        ]}
+        value={picked?.pubkey ?? ''}
+        onValueChange={choosePeer}
+      />
+      <FormTextField
+        label="Peer public key"
+        description={connection ?? undefined}
+        value={form.peer}
+        onValueChange={(value) => setForm((current) => ({ ...current, peer: value }))}
+        autoComplete="off"
+        spellCheck={false}
+        error={show(peer) ?? createFieldError(submit.error, 'peer', FIELDS)}
+        required
+      />
+      <AmountField
+        label="Channel size"
+        value={form.amount}
+        onChange={(value) => setForm((current) => ({ ...current, amount: value }))}
+        description={`Allowed: ${rangeText(policy.open_channel_sat, 'sat', form.amount.unit)}`}
+        error={show(amount) ?? createFieldError(submit.error, 'amount', FIELDS)}
+        required
+      />
+      <SegmentedControl
+        label="Visibility"
+        size={size}
+        options={VISIBILITY}
+        value={form.visibility}
+        onValueChange={(value) => setForm((current) => ({ ...current, visibility: value === 'private' ? 'private' : 'public' }))}
+      />
+      <FeeRateField
+        nodeId={nodeId}
+        value={form.feeRate}
+        onChange={(value) => setForm((current) => ({ ...current, feeRate: value }))}
+        bounds={policy.fee_rate_sat_vbyte}
+        error={show(feeRate)}
+      />
+    </ActionForm>
   );
 }
