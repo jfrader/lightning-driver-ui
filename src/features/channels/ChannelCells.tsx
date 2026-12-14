@@ -16,7 +16,7 @@ const Split = styled.div(({ theme }) => ({
   flexWrap: 'wrap',
   justifyContent: 'space-between',
   columnGap: theme.space[3],
-  fontSize: theme.textSize.xs,
+  fontSize: theme.textSize.sm,
 }));
 
 /** The bar plus the exact local (left) and remote (right) amounts it draws. */
@@ -27,10 +27,8 @@ export function ChannelLiquidityCell({ channel }: { channel: Channel }) {
     <Cell>
       <LiquidityBar name={channelName(channel)} liquidity={liquidity} />
       <Split>
-        <MsatAmount msat={liquidity.local} />
-        <Muted>
-          <MsatAmount msat={liquidity.remote} />
-        </Muted>
+        <span><Muted>Local</Muted> <MsatAmount msat={liquidity.local} /></span>
+        <span><Muted>Remote</Muted> <MsatAmount msat={liquidity.remote} /></span>
       </Split>
     </Cell>
   );

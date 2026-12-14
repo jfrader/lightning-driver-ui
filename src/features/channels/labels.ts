@@ -1,5 +1,4 @@
 import type { Channel, ChannelState } from '../../api/types';
-import { labelsOf } from '../display/state-labels';
 import type { StateLabel } from '../display/StateWord';
 
 export const CHANNEL_STATE: Record<ChannelState, StateLabel> = {
@@ -10,16 +9,6 @@ export const CHANNEL_STATE: Record<ChannelState, StateLabel> = {
   closed: { label: 'Closed', tone: 'unknown' },
   unknown: { label: 'State unknown', tone: 'unknown' },
 };
-
-/** Filter labels, from the same vocabulary. */
-export const CHANNEL_STATE_LABEL = labelsOf(CHANNEL_STATE);
-
-const CLOSABLE: ReadonlySet<ChannelState> = new Set(['active', 'inactive']);
-
-/** Only active and inactive channels offer a cooperative close. */
-export function isClosable(channel: Channel): boolean {
-  return CLOSABLE.has(channel.state);
-}
 
 /** A channel's short name: short channel id, truncated funding outpoint, or truncated channel id. */
 export function channelName(channel: Channel): string {
