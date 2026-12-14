@@ -31,7 +31,6 @@ for (const theme of ['dark', 'light']) test(`chosen faces paint headings, contro
       await Promise.all([
         document.fonts.load('400 14px "Instrument Sans"'),
         document.fonts.load('500 14px "Instrument Sans"'),
-        document.fonts.load('italic 400 14px "Instrument Sans"'),
         document.fonts.load('400 14px "Geist Mono"'),
         document.fonts.load('500 14px "Geist Mono"'),
       ]);
@@ -81,6 +80,7 @@ for (const theme of ['dark', 'light']) test(`chosen faces paint headings, contro
   await page.keyboard.press('Escape');
   await page.goto(`/nodes/lnd-lab/operations/${operation('pay_invoice').id}`);
   await expectRenderedFont(page, page.getByRole('heading', { name: 'Review payment', exact: true }), 'Instrument Sans');
+  await expect(page.getByText('Not sent', { exact: true })).toHaveAttribute('data-app-status', 'warning');
   await expectRenderedFont(page, page.getByTitle(operation('pay_invoice').review.destination ?? ''), 'Geist Mono');
   const heroFonts = await expectRenderedFont(page, page.getByText('2,500 sat', { exact: true }).first(), 'Geist Mono');
   expect(heroFonts.some(font => font.isCustomFont && font.postScriptName.includes('Medium'))).toBe(true);
@@ -88,9 +88,9 @@ for (const theme of ['dark', 'light']) test(`chosen faces paint headings, contro
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
   await page.goto('/nodes/lnd-lab/channels');
   const unavailable = page.getByText('Balances not reported', { exact: true }).first();
-  await expect(unavailable).toHaveCSS('font-style', 'italic');
-  const italicFonts = await expectRenderedFont(page, unavailable, 'Instrument Sans');
-  expect(italicFonts.some(font => font.isCustomFont && font.postScriptName.includes('Italic'))).toBe(true);
+  await expect(unavailable).toHaveCSS('font-style', 'normal');
+  const fonts = await expectRenderedFont(page, unavailable, 'Instrument Sans');
+  expect(fonts.some(font => font.postScriptName.includes('Italic'))).toBe(false);
 });
 
 type FontEvidence = { shifts: number[]; frames: { heading: number[]; action: number[] }[] };

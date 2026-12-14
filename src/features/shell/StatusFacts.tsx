@@ -1,4 +1,5 @@
-import { Pill, styled } from '@jfrader/ui';
+import { styled } from '@jfrader/ui';
+import { Stale, StateWord } from '../display/StateWord';
 import { Mono } from '../../components/text';
 import type { NodeSummary } from '../../api/types';
 import { formatInteger, parseWireDecimal } from '../../lib/money';
@@ -31,14 +32,6 @@ const Fact = styled.li(({ theme }) => ({
 
 const Strong = styled.span(({ theme }) => ({ color: theme.color.text, fontWeight: theme.fontWeight.medium }));
 
-const Marker = styled.span<{ online: boolean }>(({ theme, online }) => ({
-  inlineSize: '0.5rem',
-  blockSize: '0.5rem',
-  borderRadius: '1px',
-  backgroundColor: online ? theme.color.success : theme.color.warning,
-  forcedColorAdjust: 'none',
-}));
-
 interface StatusFactsProps {
   node: NodeSummary;
   /** Phone: the observation age only, to keep the status on one line. */
@@ -54,8 +47,7 @@ export function StatusFacts({ node, compact }: StatusFactsProps) {
         <Strong>{accessLabel(node)}</Strong>
       </Fact>
       <Fact>
-        <Marker online={status.status === 'online'} aria-hidden="true" />
-        {NODE_STATUS[status.status].label}
+        <StateWord state={NODE_STATUS[status.status]} />
       </Fact>
       <Fact>
         {status.block_height === null ? (
@@ -93,7 +85,7 @@ function ObservedFact({ observedAt, stale, compact }: ObservedFactProps) {
   const age = observedAt === null ? null : formatAge(observedAt, now);
   return (
     <Fact>
-      {stale && <Pill tone="warning">Stale</Pill>}
+      {stale && <Stale />}
       {clock && age ? (
         <span>
           Observed{' '}

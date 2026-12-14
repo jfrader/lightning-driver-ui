@@ -12,7 +12,7 @@ import { ROW_PRIMARY_LINK } from '../../components/row-link';
 import { TextLink } from '../../components/TextLink';
 import { formatInteger, parseWireDecimal } from '../../lib/money';
 import { NotReported } from '../display/NotReported';
-import { StateWord } from '../display/StateWord';
+import { Stale, StateWord } from '../display/StateWord';
 import { BACKEND_LABEL, NETWORK_LABEL, NODE_STATUS, capabilitySummary, syncLabel, accessLabel } from './labels';
 import { surfacesFor } from '../shell/nav-model';
 
@@ -48,7 +48,7 @@ function Observed({ node }: { node: NodeSummary }) {
   if (at === null) return <NotReported>Never observed</NotReported>;
   return (
     <Meta>
-      {stale && <Pill tone="warning">Stale</Pill>}
+      {stale && <Stale />}
       <ListTime at={at} />
     </Meta>
   );

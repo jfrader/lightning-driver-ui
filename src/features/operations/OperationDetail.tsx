@@ -1,4 +1,5 @@
-import { Flex, Pill, styled } from '@jfrader/ui';
+import { Flex, styled } from '@jfrader/ui';
+import { StateWord } from '../display/StateWord';
 import { Mono } from '../../components/text';
 import type { NodeSummary, Operation } from '../../api/types';
 import { ButtonLink } from '../../components/ButtonLink';
@@ -10,7 +11,7 @@ import { NotReported } from '../display/NotReported';
 import { NodePaymentRecord } from '../payments/NodePaymentRecord';
 import { ConsentBlock } from '../payments/review/ConsentBlock';
 import { useControlSize } from '../shell/use-shell-layout';
-import { AUTHORIZATION_STATUS, NODE_OBSERVED_KINDS, OPERATION_NOUN, OPERATION_STAGE, OPERATION_STATE, outcomeLabel } from './labels';
+import { AUTHORIZATION_STATUS, NODE_OBSERVED_KINDS, OPERATION_NOUN, OPERATION_STAGE, OPERATION_STATE, RECEIPT_CREATED, outcomeLabel } from './labels';
 import { OperationResultDetails } from './OperationResultDetails';
 import { OperationReceipt } from './OperationReceipt';
 import { KindConsent } from './review/KindConsent';
@@ -61,7 +62,7 @@ export function OperationDetail({ operation, node, unanswered }: OperationDetail
   const status = (
     <DetailList
       items={[
-        { label: 'State', value: hasReceipt && operation.state === 'succeeded' ? 'Created' : OPERATION_STATE[operation.state].label },
+        { label: 'State', value: <StateWord state={hasReceipt && operation.state === 'succeeded' ? RECEIPT_CREATED : OPERATION_STATE[operation.state]} /> },
         { label: 'Stage', value: OPERATION_STAGE[operation.stage] },
         { label: 'Authorization', value: AUTHORIZATION_STATUS[operation.authorization.status] },
         { label: 'Result', value: operation.result ? 'Reported' : <NotReported>None reported</NotReported> },
@@ -127,7 +128,7 @@ export function OperationDetail({ operation, node, unanswered }: OperationDetail
         </Links>}
         <TitleRow>
           <Title>{`${OPERATION_NOUN[operation.request.kind]} operation`}</Title>
-          {!hasReceipt && <Pill tone={outcome.tone}>{outcome.label}</Pill>}
+          {!hasReceipt && <StateWord state={outcome} />}
         </TitleRow>
       </Head>
       {isPayment && node && paymentHash ? (

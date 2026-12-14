@@ -1,10 +1,10 @@
-import { createTheme, type ThemeName, type ThemeTokens } from '@jfrader/ui';
+import { createTheme, type JfraderTheme, type ThemeName, type ThemeTokens } from '@jfrader/ui';
 
 /**
- * The amber workbench palette, the only one the app ships. Values are the accepted preview's;
- * warnings are coral so they never read as the accent. No other colour literal belongs in the app.
+ * App-owned workbench roles. Link/selection amber and status-only warning orange stay distinct;
+ * money uses neutral text. Focus is independent of the selection edge.
  */
-export const AMBER = {
+export const APP_PALETTE = {
   dark: {
     bg: '#0e0d0b',
     bgSoft: '#12110e',
@@ -15,10 +15,11 @@ export const AMBER = {
     border: '#2d2a25',
     borderSubtle: '#22201c',
     borderStrong: '#454037',
-    borderControl: '#6b6457',
+    borderControl: '#948a78',
     text: '#efebe3',
-    textMuted: '#aba497',
-    textSubtle: '#958e81',
+    textMuted: '#b5aea1',
+    textSubtle: '#aea799',
+    focusRing: '#b6caff',
     accent: '#e8a33a',
     accentHover: '#f2bb63',
     accentContrast: '#1a1104',
@@ -26,19 +27,19 @@ export const AMBER = {
     accentSoft: 'rgb(232 163 58 / .13)',
     accentSoftHover: 'rgb(232 163 58 / .2)',
     accentBorder: 'rgb(232 163 58 / .45)',
-    warning: '#f5825a',
-    warningSoft: 'rgb(245 130 90 / .12)',
+    warning: '#efa56f',
+    warningSoft: 'rgb(239 165 111 / .12)',
     success: '#7cc489',
     successSoft: 'rgb(124 196 137 / .12)',
     info: '#9cb6ee',
     infoSoft: 'rgb(156 182 238 / .12)',
     danger: '#c7404c',
     dangerHover: '#b3202f',
-    dangerText: '#ff7480',
+    dangerText: '#ff8791',
     dangerContrast: '#ffffff',
-    dangerSoft: 'rgb(255 116 128 / .1)',
-    dangerSoftHover: 'rgb(255 116 128 / .16)',
-    dangerBorder: 'rgb(255 116 128 / .45)',
+    dangerSoft: 'rgb(255 135 145 / .1)',
+    dangerSoftHover: 'rgb(255 135 145 / .16)',
+    dangerBorder: 'rgb(255 135 145 / .45)',
     scrim: 'rgb(6 5 4 / .72)',
   },
   light: {
@@ -51,33 +52,34 @@ export const AMBER = {
     border: '#dbd4c7',
     borderSubtle: '#e7e1d6',
     borderStrong: '#b3a997',
-    borderControl: '#837967',
+    borderControl: '#766c5c',
     text: '#1b1712',
     textMuted: '#5b5345',
-    textSubtle: '#675f51',
+    textSubtle: '#5e5649',
+    focusRing: '#294b93',
     accent: '#975700',
     accentHover: '#7c4700',
     accentContrast: '#ffffff',
-    accentText: '#874e00',
+    accentText: '#804900',
     accentSoft: 'rgb(151 87 0 / .1)',
     accentSoftHover: 'rgb(151 87 0 / .16)',
     accentBorder: 'rgb(151 87 0 / .4)',
-    warning: '#b13d17',
-    warningSoft: 'rgb(177 61 23 / .09)',
-    success: '#2d7a48',
+    warning: '#803d18',
+    warningSoft: 'rgb(128 61 24 / .09)',
+    success: '#206239',
     successSoft: 'rgb(45 122 72 / .1)',
-    info: '#3a5fae',
+    info: '#2e5195',
     infoSoft: 'rgb(58 95 174 / .1)',
     danger: '#b3202f',
     dangerHover: '#9c1a28',
     dangerText: '#ab1e2c',
     dangerContrast: '#ffffff',
-    dangerSoft: 'rgb(179 32 47 / .08)',
-    dangerSoftHover: 'rgb(179 32 47 / .13)',
-    dangerBorder: 'rgb(179 32 47 / .4)',
+    dangerSoft: 'rgb(171 30 44 / .08)',
+    dangerSoftHover: 'rgb(171 30 44 / .13)',
+    dangerBorder: 'rgb(171 30 44 / .4)',
     scrim: 'rgb(27 23 18 / .45)',
   },
-} as const satisfies Record<ThemeName, Record<string, string>>;
+} as const satisfies Record<ThemeName, Partial<Record<keyof JfraderTheme['color'], string>>>;
 
 const SHAPE = {
   radius: { sm: '3px', md: '4px', lg: '6px', xl: '6px', full: '4px' },
@@ -88,8 +90,8 @@ const SHAPE = {
 };
 
 function buildTokens(name: ThemeName): ThemeTokens {
-  const color = AMBER[name];
-  return createTheme({ base: name, accent: color.accent, tokens: { ...SHAPE, color: { ...color, focusRing: color.accentText } } });
+  const color = APP_PALETTE[name];
+  return createTheme({ base: name, accent: color.accent, tokens: { ...SHAPE, color } });
 }
 
 /** `ThemeRoot` token maps, built once per theme. */

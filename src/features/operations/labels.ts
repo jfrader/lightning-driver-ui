@@ -1,4 +1,4 @@
-import type { PillTone } from '@jfrader/ui';
+import type { StateLabel } from '../display/StateWord';
 import type {
   AuthMethod,
   Operation,
@@ -30,14 +30,16 @@ export const NODE_OBSERVED_KINDS: Record<OperationKind, boolean> = {
   send_onchain: true,
 };
 
-export const OPERATION_STATE: Record<OperationState, { label: string; tone: PillTone }> = {
-  awaiting_confirmation: { label: 'Awaiting confirmation', tone: 'neutral' },
-  dispatching: { label: 'Sending to node', tone: 'accent' },
-  pending: { label: 'Pending', tone: 'accent' },
-  unknown: { label: 'Outcome unknown', tone: 'warning' },
+export const RECEIPT_CREATED: StateLabel = { label: 'Created', tone: 'success' };
+
+export const OPERATION_STATE: Record<OperationState, StateLabel> = {
+  awaiting_confirmation: { label: 'Awaiting confirmation', tone: 'warning' },
+  dispatching: { label: 'Sending to node', tone: 'info' },
+  pending: { label: 'Pending', tone: 'warning' },
+  unknown: { label: 'Outcome unknown', tone: 'unknown' },
   succeeded: { label: 'Succeeded', tone: 'success' },
   failed: { label: 'Failed', tone: 'danger' },
-  expired: { label: 'Review expired', tone: 'neutral' },
+  expired: { label: 'Review expired', tone: 'unknown' },
 };
 
 export const OPERATION_LIST_STATE: Record<OperationListState, string> = {
@@ -156,7 +158,7 @@ export function isInFlight(state: OperationState): boolean {
 }
 
 /** Headline for an operation: success wording depends on the kind and evidenced stage. */
-export function outcomeLabel(operation: Operation): { label: string; tone: PillTone } {
+export function outcomeLabel(operation: Operation): StateLabel {
   if (operation.state !== 'succeeded') return OPERATION_STATE[operation.state];
   if (operation.request.kind === 'send_onchain' && operation.stage === 'confirmed') {
     return { label: OPERATION_STAGE.confirmed, tone: 'success' };

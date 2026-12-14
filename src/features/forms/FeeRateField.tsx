@@ -1,4 +1,5 @@
-import { Button, Flex, Pill } from '@jfrader/ui';
+import { Button, Flex } from '@jfrader/ui';
+import { Stale } from '../display/StateWord';
 import { Muted } from '../../components/text';
 import { useQuery } from '@tanstack/react-query';
 import { feeEstimatesQueryOptions } from '../../api/node-queries';
@@ -58,7 +59,7 @@ export function FeeRateField({ nodeId, value, onChange, bounds, error }: FeeRate
       )}
       {estimates.data && (
         <Flex wrap gap="sm" align="center">
-          {estimates.data.stale && <Pill tone="warning">Stale</Pill>}
+          {estimates.data.stale && <Stale />}
           <Muted size="sm">
             {reported.length === 0
               ? 'No fee estimates reported.'

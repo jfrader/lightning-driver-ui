@@ -1,8 +1,8 @@
 import type { StateLabel } from '../display/StateWord';
 
-/** Connection words (screens spec §3.2): a disconnected peer needs a look, a connected one does not. */
+/** Connection words (screens spec §3.2). */
 export function connectionLabel(connected: boolean): StateLabel {
-  return connected ? { label: 'Connected', tone: 'quiet' } : { label: 'Disconnected', tone: 'warning' };
+  return connected ? { label: 'Connected', tone: 'success' } : { label: 'Disconnected', tone: 'unknown' };
 }
 
 /** Who opened the connection; `null` when the node does not report it. */

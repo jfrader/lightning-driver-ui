@@ -32,8 +32,10 @@ describe('transaction words', () => {
     expect(blockLabel(tx({ block_height: null, confirmations: '2' }))).toBeNull();
   });
 
-  it('marks only an unknown direction as needing a look', () => {
-    expect(DIRECTION.unknown.tone).toBe('warning');
-    expect([DIRECTION.incoming, DIRECTION.outgoing, DIRECTION.self].every((state) => state.tone === 'quiet')).toBe(true);
+  it('distinguishes unknown direction and awaiting confirmation from transaction facts', () => {
+    expect(DIRECTION.unknown.tone).toBe('unknown');
+    expect([DIRECTION.incoming, DIRECTION.outgoing, DIRECTION.self].every((state) => state.tone === 'info')).toBe(true);
+    expect(confirmationsLabel('0')?.tone).toBe('warning');
+    expect(confirmationsLabel('1')?.tone).toBe('info');
   });
 });

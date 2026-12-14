@@ -7,6 +7,7 @@ import { wrappingControlText } from '../../components/control-styles';
 import { LocalPending } from '../../components/PendingRegion';
 import { DISPLAY_LOCALE } from '../../config';
 import { formatInteger } from '../../lib/money';
+import { StateWord } from '../display/StateWord';
 import { isInFlight, OPERATION_KIND, OPERATION_STAGE, OPERATION_STATE } from '../operations/labels';
 import { OperationAmount } from '../operations/OperationAmount';
 import { useOperationList } from '../operations/use-operation-list';
@@ -43,7 +44,7 @@ export function LiveOperationsButton({ node }: { node: NodeSummary }) {
           <Flex direction="column" gap="sm" align="start">
             <ButtonLink size={size} variant="ghost" to="/nodes/$nodeId/operations/$operationId" params={{ nodeId: node.id, operationId: operation.id }} onClick={() => setOpen(false)}>{OPERATION_KIND[operation.request.kind]}</ButtonLink>
             <OperationAmount operation={operation} />
-            <span>{OPERATION_STATE[operation.state].label}</span>
+            <StateWord state={OPERATION_STATE[operation.state]} />
             {operation.stage === 'reconciling' && <span>{OPERATION_STAGE.reconciling}</span>}
           </Flex>
         </li>
