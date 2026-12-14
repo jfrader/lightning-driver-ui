@@ -12,6 +12,7 @@ import { useControlSize, useDesktopShell } from './use-shell-layout';
 import { visuallyHidden } from '../../components/visually-hidden';
 import { useMoneySheet } from './use-money-sheet';
 import { surfacesFor } from './nav-model';
+import { LiveTriggerSlot } from './LiveOperationsTrigger';
 
 const LiveOperationsButton = lazy(() => import('./LiveOperationsButton').then((module) => ({ default: module.LiveOperationsButton })));
 
@@ -44,7 +45,7 @@ export function GlobalMoneyActions({ node, nodeId }: { node: NodeSummary | null;
   return (
     <HeaderControls>
       {node && surfacesFor(node).includes('operations') && (
-        <Suspense fallback={null}>
+        <Suspense fallback={<LiveTriggerSlot />}>
           <LiveOperationsButton key={node.id} node={node} />
         </Suspense>
       )}

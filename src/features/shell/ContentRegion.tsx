@@ -10,6 +10,7 @@ import { FormerNodeHeader } from '../nodes/FormerNodeHeader';
 import { GroupLinks } from './GroupLinks';
 import { groupOf, NODE_DESTINATIONS } from './nav-model';
 import { pageIdentity, pageLoadingLabel, pageTitle } from './page-metadata';
+import { usePhoneFocusClearance } from './use-shell-layout';
 import { useShellNode } from './use-shell-node';
 
 const Region = styled.div(({ theme }) => ({
@@ -32,6 +33,7 @@ export function ContentRegion({ children, phone }: { children: ReactNode; phone:
   const pageKey = pageIdentity(pathname);
   const routePending = route.loading && (!route.resolved || pageKey !== pageIdentity(route.resolved));
   const title = pageTitle(pathname);
+  usePhoneFocusClearance();
   const [actions, setActions] = useState<HTMLDivElement | null>(null);
   const group = phone && destination ? groupOf(destination, node) : null;
   const siblings = nodeId && destination && group?.label && group.items.length > 1
