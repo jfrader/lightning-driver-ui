@@ -349,6 +349,8 @@ for (const reducedMotion of ['reduce', 'no-preference'] as const) {
     const body = page.getByTestId('page-body').locator(':scope > :first-child');
     await expect(body).toHaveAttribute('inert', '');
     expect(await body.evaluate(element => getComputedStyle(element).transitionProperty)).toBe(reducedMotion === 'reduce' ? 'none' : 'opacity');
+    await expect(body).toHaveCSS('transition-duration', reducedMotion === 'reduce' ? '0s' : '0.18s');
+    if (reducedMotion !== 'reduce') await expect(body).toHaveCSS('transition-timing-function', 'cubic-bezier(0.2, 0, 0, 1)');
     expect(await page.getByTestId('page-cursor').evaluate(element => getComputedStyle(element).animationName === 'none')).toBe(reducedMotion === 'reduce');
     expect(await viewTransitions()).toEqual([]);
     release();
