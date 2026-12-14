@@ -1,6 +1,6 @@
-import { useEffect, useMemo, type ComponentProps, type KeyboardEvent, type ReactNode } from 'react';
+import { useMemo, type ComponentProps, type KeyboardEvent, type ReactNode } from 'react';
 import { styled } from '@jfrader/ui';
-import { TABLE_QUERY, TAB_BAR_HEIGHT } from '../config';
+import { TABLE_QUERY, TOUCH_TARGET } from '../config';
 import { Widget } from '../features/overview/Widget';
 import { useControlSize } from '../features/shell/use-shell-layout';
 import { useMediaQuery } from '../lib/use-media-query';
@@ -20,21 +20,36 @@ const Records = styled.div(({ theme }) => ({
   minInlineSize: 0,
   '& [data-row-primary]': { color: theme.color.text, display: 'inline-flex', flexDirection: 'column' },
   '& li:has([data-row-primary])': { paddingInline: theme.space[3] },
+  '& [data-record-sheet]': {
+    position: 'fixed',
+    insetInline: 0,
+    insetBlockStart: 'var(--record-list)',
+    blockSize: 'var(--record-sheet)',
+    boxSizing: 'border-box',
+    overflowY: 'auto',
+    overscrollBehavior: 'contain',
+    backgroundColor: theme.color.surfaceRaised,
+    borderBlockStart: `1px solid ${theme.color.borderStrong}`,
+    borderStartStartRadius: theme.radius.lg,
+    borderStartEndRadius: theme.radius.lg,
+    padding: theme.space[4],
+    outlineOffset: `calc(-1 * ${theme.space[1]})`,
+    '&::before': {
+      content: '""', position: 'absolute', insetBlockStart: theme.space[1], justifySelf: 'center',
+      inlineSize: theme.space[8], blockSize: theme.space[1], borderRadius: theme.radius.md,
+      backgroundColor: theme.color.borderStrong,
+    },
+  },
   '& :is(tr,li):has([data-row-primary][aria-current])': {
     backgroundColor: theme.color.accentSoft,
     boxShadow: `inset ${theme.space[1]} 0 ${theme.color.accent}`,
     '@media (forced-colors: active)': { borderInlineStart: 'solid Highlight' },
   },
   [`@media not all and ${TABLE_QUERY}`]: {
-    '& li [data-row-primary]': { whiteSpace: 'normal', maxInlineSize: '100%' },
-    '& aside': {
-      blockSize: '55dvh',
-      overflowY: 'auto',
-      scrollMarginBlockEnd: `calc(${TAB_BAR_HEIGHT} + env(safe-area-inset-bottom))`,
-      backgroundColor: theme.color.surfaceRaised,
-      borderBlockStart: `1px solid ${theme.color.borderStrong}`,
-      borderRadius: theme.radius.md,
-      padding: theme.space[3],
+    '& li [data-row-primary]': {
+      whiteSpace: 'normal', overflowWrap: 'anywhere', maxInlineSize: '100%',
+      minBlockSize: TOUCH_TARGET, justifyContent: 'center',
+      '& > [title]': { whiteSpace: 'normal', display: 'block', overflow: 'visible', maxInlineSize: '100%' },
     },
   },
 }));
@@ -69,20 +84,25 @@ export interface RecordColumns<T> {
   sortOrder?: readonly string[];
 }
 
-function rowLayout<T>({ identity, state, primary, secondary = [], sortOrder }: RecordColumns<T>, table: boolean) {
+function RecordCard<T>({ item, fields }: { item: T; fields: RecordColumns<T> }) {
+  return (
+    <RowBody gap="md">
+      <RowLine align="center">{fields.identity.cell(item)}{fields.state.cell(item)}</RowLine>
+      {fields.primary.cell(item)}
+      {fields.secondary?.map(column => (
+        <RowLine key={column.id}><span>{column.header}</span>{column.cell(item)}</RowLine>
+      ))}
+    </RowBody>
+  );
+}
+
+function rowLayout<T>(fields: RecordColumns<T>, table: boolean) {
+  const { identity, state, primary, secondary = [], sortOrder } = fields;
   const columns = [identity, state, primary, ...secondary];
   if (!table && sortOrder) columns.sort((a, b) => sortOrder.indexOf(a.id) - sortOrder.indexOf(b.id));
   return {
     columns,
-    renderRow: (item: T) => (
-      <RowBody gap="md">
-        <RowLine align="center">{identity.cell(item)}{state.cell(item)}</RowLine>
-        {primary.cell(item)}
-        {secondary.map(column => (
-          <RowLine key={column.id}>{column.header}{column.cell(item)}</RowLine>
-        ))}
-      </RowBody>
-    ),
+    renderRow: (item: T) => <RecordCard item={item} fields={fields} />,
   };
 }
 
@@ -115,17 +135,8 @@ export function RecordList<T>({
 }: RecordListProps<T>) {
   const size = useControlSize();
   const table = useMediaQuery(TABLE_QUERY);
-  const layout = useMemo(() => rowLayout(fields, table), [fields, table]);
-  useEffect(() => {
-    if (!selected) return;
-    function escape(event: globalThis.KeyboardEvent) {
-      if (event.key !== 'Escape' || event.defaultPrevented || document.querySelector('[aria-modal="true"], [aria-expanded="true"][role="combobox"]')) return;
-      onDismiss();
-    }
-    window.addEventListener('keydown', escape);
-    return () => window.removeEventListener('keydown', escape);
-  }, [selected, onDismiss]);
   const { query, getRowId } = list;
+  const layout = useMemo(() => rowLayout(fields, table), [fields, table]);
   const row = selected && query.data?.items.find(item => getRowId(item) === selected);
   const close = dismissLink ?? <Button variant="ghost" size={size} onClick={onDismiss}>Hide</Button>;
   const inspector = selected ? (
@@ -145,6 +156,7 @@ export function RecordList<T>({
         inspectorLabel={`Selected ${record}`}
         inspector={inspector}
         selected={selected}
+        onDismiss={onDismiss}
         list={
           <>
             {toolbar}

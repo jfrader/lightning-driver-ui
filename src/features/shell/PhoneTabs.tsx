@@ -61,7 +61,7 @@ export function PhoneTabs() {
     pathname === '/fleet' ? 'fleet' : pathname === '/more' ? 'more' : destination ? (groupOf(destination, node)?.tab ?? null) : null;
 
   return (
-    <Bar aria-label="Sections">
+    <Bar aria-label="Sections" data-phone-tabs="">
       {phoneTabsFor(node).map((tab) => {
         const route = tab.destination && tabNodeId
           ? { to: NODE_DESTINATIONS[tab.destination].to, params: { nodeId: tabNodeId } }

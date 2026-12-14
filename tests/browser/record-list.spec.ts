@@ -42,7 +42,22 @@ for (const { path, record, key, snapshot, identity, state } of resources) {
     await expect(row.getByText(state, { exact: true }).locator('[data-status-marker]')).toHaveCount(1);
     await expect(inspector.getByRole('heading').first()).toContainText(id.slice(0, 8));
     await expect(inspector.getByText(state, { exact: true })).toBeVisible();
-    if (page.viewportSize()?.width === 390) await expect(inspector).toBeInViewport({ ratio: 0.95 });
+    if (page.viewportSize()?.width === 390) {
+      await expect(selected).toBeInViewport({ ratio: 1 });
+      await expect(inspector).toBeInViewport({ ratio: 1 });
+      const tabs = page.getByRole('navigation', { name: 'Sections', exact: true });
+      const sheet = await inspector.boundingBox();
+      const link = await selected.boundingBox();
+      expect(link!.y + link!.height).toBeLessThanOrEqual(sheet!.y);
+      expect(sheet!.y + sheet!.height).toBeCloseTo((await tabs.boundingBox())!.y, 0);
+      await page.keyboard.press('Shift+Tab');
+      await expect(selected).toBeFocused();
+      await links.first().click();
+      await expect(links.first()).toHaveAttribute('aria-current', 'page');
+      await expect(inspector).toBeFocused();
+      await page.goBack();
+      await expect(selected).toHaveAttribute('aria-current', 'page');
+    }
     await page.keyboard.press('Escape');
     await expect(page).toHaveURL(url);
     await expect(selected).toBeFocused();
@@ -64,6 +79,10 @@ for (const { path, record, key, snapshot, identity, state } of resources) {
     }));
     expect(fontSize).toBe(phoneFontSize * 2);
     expect(overflow).toBeLessThanOrEqual(1);
+    expect(await selected.evaluate(link => {
+      const card = link.closest('li')!;
+      return card.scrollWidth - card.clientWidth;
+    })).toBeLessThanOrEqual(1);
   });
 
   test(`${record}: failed inspector import stays local; paging retains inert rows`, async ({ page }) => {
@@ -97,3 +116,24 @@ for (const { path, record, key, snapshot, identity, state } of resources) {
     await expect(inspector.getByText(`This ${record} is not on the loaded page.`)).toBeVisible();
   });
 }
+
+test('phone invoice identity wraps completely with enlarged German text', async ({ page }) => {
+  test.skip(page.viewportSize()?.width !== 390);
+  await page.setViewportSize({ width: 320, height: 844 });
+  await installSyntheticApi(page);
+  const snapshot = fixture('invoices_page');
+  const description = 'Rechnungsnummer für die Abschlagszahlung der Stromversorgungskosten';
+  snapshot.items[0].description = description;
+  await page.route('**/api/v1/nodes/lnd-lab/invoices?*', route => route.fulfill({ json: snapshot }));
+  await page.goto('/nodes/lnd-lab/invoices');
+  const identity = page.getByRole('link', { name: new RegExp(description) }).getByText(description);
+  await expect(identity).toBeVisible();
+  await doubleText(page);
+  expect(await identity.evaluate(element => {
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    const box = element.getBoundingClientRect();
+    return [...range.getClientRects()].every(rect =>
+      rect.left >= 0 && rect.right <= innerWidth && rect.bottom <= box.bottom + 1);
+  })).toBe(true);
+});

@@ -1,11 +1,49 @@
 import { expect, test, type Page } from '@playwright/test';
-import { installSyntheticApi, operation } from './synthetic-api';
+import { fixture, installSyntheticApi, operation } from './synthetic-api';
 import { expectNoHorizontalOverflow } from './support';
 
 const SIZES = [
   { width: 390, height: 844 },
   { width: 1440, height: 900 },
 ];
+
+test('@layout phone flow focus survives a visual-only keyboard resize and late content growth', async ({ page }) => {
+  test.skip(page.viewportSize()?.width !== 390);
+  await installSyntheticApi(page);
+  const cases = [
+    ['invoices/new', 'Expiry'],
+    ['onchain/send', 'Fee rate'],
+    ['channels/new', 'Fee rate'],
+    [`channels/${fixture('channels_page').items[0].id}/close`, 'Fee rate'],
+    ['peers/new', 'Port'],
+    [`operations/${operation('pay_invoice').id}`, 'Pay with passkey'],
+  ];
+  for (const [path, label] of cases) {
+    await page.goto(`/nodes/lnd-lab/${path}`);
+    const control = label === 'Pay with passkey'
+      ? page.getByRole('button', { name: label })
+      : page.getByLabel(new RegExp(`^${label}`)).first();
+    await control.focus();
+    await expect(control).toBeFocused();
+    await page.evaluate(() => {
+      const viewport = window.visualViewport!;
+      Object.defineProperty(viewport, 'height', { configurable: true, value: 360 });
+      viewport.dispatchEvent(new Event('resize'));
+    });
+    const visible = () => control.evaluate(element => {
+      const box = element.getBoundingClientRect();
+      const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+      return box.top >= 0 && box.bottom <= window.visualViewport!.height - 12 && element.contains(hit);
+    });
+    await expect.poll(visible, { message: `Keyboard: ${path}` }).toBe(true);
+    await control.evaluate(element => {
+      const container = element.closest<HTMLElement>('form, main')!;
+      container.style.setProperty('padding-block-start', '16rem');
+    });
+    await expect.poll(visible, { message: `Growth: ${path}` }).toBe(true);
+    await expect(control).toBeFocused();
+  }
+});
 
 async function expectVisibleConfirmation(page: Page, name: string) {
   const action = page.getByRole('dialog').getByRole('button', { name });
