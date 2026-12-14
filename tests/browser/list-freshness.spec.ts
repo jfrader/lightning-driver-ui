@@ -284,6 +284,7 @@ test('list polling pauses while the document is hidden', async ({ page }) => {
   });
   await page.goto('/nodes/lnd-lab');
   await expect(page.getByRole('heading', { name: 'Needs attention' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Payment review created' })).toBeVisible();
   await page.evaluate(() => {
     Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
     document.dispatchEvent(new Event('visibilitychange'));

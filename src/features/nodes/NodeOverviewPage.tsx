@@ -5,7 +5,7 @@ import { Disclosure } from '../../components/Disclosure';
 import { OverlayInvokerContext } from '../../components/overlay-invoker-context';
 import { Section } from '../../components/Section';
 import { TextLink } from '../../components/TextLink';
-import { ASIDE_WIDTH, TOUCH_TARGET } from '../../config';
+import { ASIDE_WIDTH, SHELL_QUERY, STRIP_HEIGHT, TAB_BAR_CLEARANCE, TOUCH_TARGET } from '../../config';
 import { formatInteger } from '../../lib/money';
 import { StateWord } from '../display/StateWord';
 import { AttentionList } from '../overview/AttentionList';
@@ -27,6 +27,9 @@ const RecentActivity = lazy(() => import('../overview/RecentActivity').then(m =>
 const Overview = styled.div(({ theme }) => ({
   display: 'flex', flexDirection: 'column', gap: theme.space[2], overflowWrap: 'anywhere',
   '& a:not([data-ui])': { display: 'inline-flex', alignItems: 'center', minBlockSize: TOUCH_TARGET },
+  [`@media ${SHELL_QUERY}`]: {
+    '& :is(a, button, input, #lifecycle)': { scrollMarginBlockStart: `calc(${STRIP_HEIGHT} + ${TAB_BAR_CLEARANCE})` },
+  },
 }));
 
 const Pair = styled.div(({ theme }) => ({

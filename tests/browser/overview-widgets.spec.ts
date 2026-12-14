@@ -181,6 +181,26 @@ test('failed refresh keeps the last fee measurement and retry stays inside its c
   await expect(fees).toContainText('Collecting trend');
 });
 
+test('tabbing between network and fleet keeps the focused node clear of the sticky strip at enlarged text', async ({ page }) => {
+  await installSyntheticApi(page);
+  await page.goto(`${root}?review=${UNRESOLVED_OPERATION_ID}`);
+  await expect(page.getByRole('list', { name: 'Operation timeline' })).toBeVisible();
+  const fleet = page.getByRole('region', { name: 'Fleet health' });
+  const node = fleet.getByRole('link', { name: fixture('node_lnd').label });
+  await expect(node).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  await doubleText(page);
+  const link = page.getByRole('link', { name: 'Find a Bitcoin node' });
+  await link.evaluate(element => element.scrollIntoView({ block: 'center' }));
+  await link.focus();
+  await page.keyboard.press('Tab');
+  await expect(node).toBeFocused();
+  expect(await node.evaluate(element => {
+    const box = element.getBoundingClientRect();
+    return element.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+  })).toBe(true);
+});
+
 test('only proven outcomes group; undated transactions and incoming invoices with a matching hash remain separate', async ({ page }) => {
   await installSyntheticApi(page);
   const settled = operation('pay_invoice', 'succeeded', 'settled', true);
