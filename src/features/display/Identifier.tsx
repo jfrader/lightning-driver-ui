@@ -1,6 +1,7 @@
 import { styled } from '@jfrader/ui';
 import { CopyAction } from '../../components/CopyValue';
 import { Mono } from '../../components/text';
+import { shortForm } from './short-form';
 
 const GROUP_SIZE = 6;
 const GROUPS = new RegExp(`.{1,${GROUP_SIZE}}`, 'g');
@@ -60,13 +61,6 @@ export function Identifier({ value, label, prominent = false, grouped = true, tr
 
 /** A list cell must not wrap, whatever the width. */
 const Short = styled(Mono)({ whiteSpace: 'nowrap' });
-
-const SHORT_HEAD = 8;
-const SHORT_TAIL = 6;
-
-function shortForm(value: string): string {
-  return value.length > SHORT_HEAD + SHORT_TAIL ? `${value.slice(0, SHORT_HEAD)}…${value.slice(-SHORT_TAIL)}` : value;
-}
 
 /** List-cell form of an identifier: head…tail, full value in the title. Copy lives in the inspector. */
 export function ShortIdentifier({ value }: { value: string }) {

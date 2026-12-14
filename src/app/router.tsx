@@ -41,6 +41,7 @@ import {
   WatchtowerClientPage,
   WatchtowerServerPage,
   CloseChannelPage,
+  DisconnectPeerEntry,
   ConnectPeerPage,
   FleetPage,
   InvoicesPage,
@@ -266,6 +267,7 @@ const peersRoute = createRoute({
   component: operationList(PeersPage),
 });
 const connectPeerRoute = createRoute({ getParentRoute: () => peersRoute, path: '/new', ...operationForm(ConnectPeerPage, { list: 'peers', kind: 'connect_peer' }) });
+const disconnectPeerRoute = createRoute({ getParentRoute: () => peersRoute, path: '/$pubkey/disconnect', ...operationForm<{ nodeId: string; pubkey: string }>(DisconnectPeerEntry, { list: 'peers', kind: 'disconnect_peer' }) });
 const peerReviewRoute = createRoute({ getParentRoute: () => peersRoute, path: '/review/$operationId', component: operationReview('peers') });
 const channelsRoute = createRoute({
   ...node('/channels'),
@@ -327,7 +329,7 @@ const routeTree = rootRoute.addChildren([
         watchtowerServerRoute,
         invoicesRoute.addChildren([receiveInvoiceRoute, invoiceReviewRoute]),
         paymentsRoute.addChildren([payInvoiceRoute, payReviewRoute]),
-        peersRoute.addChildren([connectPeerRoute, peerReviewRoute]),
+        peersRoute.addChildren([connectPeerRoute, disconnectPeerRoute, peerReviewRoute]),
         channelsRoute.addChildren([openChannelRoute, closeChannelRoute, channelReviewRoute]),
         transactionsRoute.addChildren([receiveAddressRoute, sendOnchainRoute, onchainReviewRoute]),
       ]),

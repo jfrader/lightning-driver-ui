@@ -11,7 +11,7 @@ import { useCurrentNode } from '../nodes/use-current-node';
 import { isInFlight, OPERATION_KIND } from './labels';
 import { OperationView } from './OperationView';
 import { OperationSheetContext } from './sheet-context';
-import { FORM_DESTINATIONS } from '../shell/nav-model';
+import { FORM_DESTINATIONS } from '../shell/form-destinations';
 
 const OPERATION_LISTS = {
   payments: '/nodes/$nodeId/payments',
