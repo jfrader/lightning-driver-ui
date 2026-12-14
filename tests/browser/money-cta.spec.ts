@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import AxeBuilder from '@axe-core/playwright';
+import { scanAccessibility } from './accessibility';
 import { fixture, installSyntheticApi, operation } from './synthetic-api';
 
 const entries = [
@@ -31,7 +31,7 @@ for (const width of [390, 1440]) {
         await expect(page.locator('[data-ui="morph-surface"]')).toBeVisible();
         await expect(page).toHaveURL((url) => url.pathname === pathname && url.searchParams.get(entry.mode) === '1' && url.searchParams.get('action') === entry.action);
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1)).toBe(true);
-        const accessibility = await new AxeBuilder({ page }).include('[data-ui="morph-surface"]').analyze();
+        const accessibility = await scanAccessibility(page, axe => axe.include('[data-ui="morph-surface"]'));
         expect(accessibility.violations.filter((violation) => ['critical', 'serious'].includes(violation.impact ?? ''))).toEqual([]);
         await page.screenshot({ path: test.info().outputPath(`${entry.page || 'overview'}-${entry.action}-${width}.png`) });
         await morph.getByRole('button', { name: 'Back', exact: true }).click();

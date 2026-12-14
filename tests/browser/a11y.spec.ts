@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { scanAccessibility } from './accessibility';
 import { installSyntheticApi, operation } from './synthetic-api';
 import { expectNoHorizontalOverflow, isPhone } from './support';
 
@@ -28,6 +29,20 @@ async function tabUntil(page: Page, target: Locator, limit = 60) {
   }
   throw new Error(`Not reached in ${limit} Tab presses`);
 }
+
+test('axe reports deficient final contrast even when the initial frame passes', async ({ page }) => {
+  await page.setContent(`
+    <style>
+      @keyframes dim { from { color: black } to { color: #aaa } }
+      #sample { background: white; animation: dim 1s step-end forwards }
+    </style>
+    <p id="sample">Low contrast after the animation</p>
+  `);
+  await expect(page.locator('#sample')).toHaveCSS('color', 'rgb(0, 0, 0)');
+  const result = await scanAccessibility(page);
+  const contrast = result.violations.find(item => item.id === 'color-contrast');
+  expect(contrast).toMatchObject({ impact: 'serious', nodes: [{ target: ['#sample'] }] });
+});
 
 test.describe('reduced motion', () => {
   /** Counts `Element.animate` and `document.startViewTransition` calls from the first script on. */
