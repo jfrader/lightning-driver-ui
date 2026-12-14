@@ -10,7 +10,7 @@ import { FlowFrame } from '../forms/FlowFrame';
 import { useCurrentNode } from '../nodes/use-current-node';
 import { ListLink } from '../operations/review/kind-links';
 import { CloseChannelForm } from './CloseChannelForm';
-import { isClosable } from './labels';
+import { isClosable } from './is-closable';
 
 const route = getRouteApi('/_authed/nodes/$nodeId/_configured/channels/$channelId/close');
 
