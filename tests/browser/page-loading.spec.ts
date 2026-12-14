@@ -1,8 +1,9 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { FIXTURE_NOW, fixture, installSyntheticApi } from './synthetic-api';
 import { installMonitoringApi } from './monitoring-api';
+import { duration, easing } from '../../src/features/appearance/motion-tokens';
 
 function gate() {
   let release!: () => void;
@@ -119,16 +120,32 @@ test('preload is silent and delayed chunk hands off to delayed data as one episo
   if (page.viewportSize()!.width < 1024) await expect.poll(() => chunkRequested).toBe(true);
   await expect(page.getByTestId('page-cursor')).toHaveCount(0);
   const previousHeight = await page.getByTestId('page-body').evaluate(element => element.getBoundingClientRect().height);
+  const exit = await page.getByTestId('page-body').evaluateHandle(frame => {
+    const result: { invoice?: boolean; duration?: number; easing?: string } = {};
+    const observer = new MutationObserver(() => {
+      const body = frame.querySelector(':scope > [inert]');
+      if (!body) return;
+      observer.disconnect();
+      const fade = body.getAnimations().find(animation => animation instanceof CSSTransition && animation.transitionProperty === 'opacity');
+      result.invoice = !!body.querySelector('a[href*="/invoices?"]') && getComputedStyle(body).visibility === 'visible';
+      result.duration = Number(fade?.effect?.getTiming().duration);
+      result.easing = getComputedStyle(body).transitionTimingFunction;
+    });
+    observer.observe(frame, { attributes: true, attributeFilter: ['inert'], subtree: true });
+    return result;
+  });
   await link.click();
   await expect.poll(() => chunkRequested).toBe(true);
   await expect(page.getByRole('heading', { name: 'Payments', exact: true })).toBeVisible();
   const cursor = page.getByTestId('page-cursor');
   await expect(cursor).toBeVisible();
+  expect(await exit.jsonValue()).toEqual({ invoice: true, duration: duration.base, easing });
   const original = await cursor.elementHandle();
   await expect.poll(() => page.getByTestId('page-body').evaluate(element => Number(getComputedStyle(element.firstElementChild!).opacity))).toBe(0);
   expect(await page.getByTestId('page-body').evaluate(element => element.getBoundingClientRect().height)).toBeGreaterThanOrEqual(previousHeight);
   chunk.release();
   await expect.poll(() => dataRequested).toBe(true);
+  await expect(page.getByTestId('page-body').locator(':scope > [inert]')).toHaveCSS('visibility', 'hidden');
   expect(await original!.evaluate(element => element === document.querySelector('[data-testid="page-cursor"]'))).toBe(true);
   await expect(page.getByRole('status').filter({ hasText: 'Loading payments…' })).toHaveCount(1);
   data.release();
@@ -180,24 +197,105 @@ test('reduced motion and forced colors keep the pending cursor steady and percei
   await expect(cursor).toHaveCount(0);
 });
 
-test('navigation away supersedes a blocked page; a late response cannot restore it', async ({ page }) => {
-  await installSyntheticApi(page);
-  const data = gate();
-  await page.route('**/api/v1/nodes/lnd-lab/payments*', async route => {
-    await data.wait;
-    await route.fallback();
-  });
-  await page.goto('/nodes/lnd-lab/payments');
-  await expect(page.getByTestId('page-cursor')).toBeVisible();
-  await page.locator('a[href="/nodes/lnd-lab/invoices"]').first().click();
-  await expect(page.getByRole('heading', { name: 'Invoices', exact: true })).toBeVisible();
-  await expect(page.getByTestId('page-cursor')).toHaveCount(0);
-  data.release();
-  await page.waitForLoadState('networkidle');
+async function expectInvoicesSettled(page: Page) {
   await expect(page).toHaveURL('/nodes/lnd-lab/invoices');
+  await expect(page.getByRole('heading', { name: 'Invoices', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Payments', exact: true })).toHaveCount(0);
   await expect(page.getByTestId('page-body')).toHaveAttribute('aria-busy', 'false');
+  await expect(page.getByTestId('page-cursor')).toHaveCount(0);
+  await expect(page.getByRole('link', { name: /Open invoice / }).first()).toBeVisible();
+}
+
+async function watchForStalePaint(page: Page) {
+  return page.evaluateHandle(() => {
+    const violations = new Set<string>();
+    let settled = false;
+    const check = () => {
+      const body = document.querySelector('[data-testid="page-body"]');
+      if (!body) return;
+      if (location.pathname.endsWith('/invoices') && body.getAttribute('aria-busy') === 'false') settled = true;
+      if (body.textContent?.match(/Open payment |Payments unavailable|Try again/)) violations.add('stale body');
+      if (settled && document.querySelector('[data-testid="page-cursor"], [data-testid="page-body"] > [inert]')) {
+        violations.add('restarted loading');
+      }
+    };
+    const observer = new MutationObserver(check);
+    observer.observe(document.body, { childList: true, subtree: true, attributes: true, characterData: true });
+    return () => {
+      observer.disconnect();
+      return [...violations];
+    };
+  });
+}
+
+test('Invoices → Payments → Invoices: history supersedes a delayed route chunk', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await installSyntheticApi(page);
+  const chunk = gate();
+  const asset = '**/assets/PaymentsPage-*.js';
+  await page.route(asset, async route => {
+    await chunk.wait;
+    await route.continue();
+  });
+  await page.goto('/nodes/lnd-lab/invoices');
+  await expectInvoicesSettled(page);
+  const requested = page.waitForRequest(asset);
+  await page.locator('a[href="/nodes/lnd-lab/payments"]').first().click();
+  await requested;
+  await expect(page.getByTestId('page-cursor')).toBeVisible();
+  const outgoing = page.getByTestId('page-body').locator(':scope > [inert]');
+  await expect(outgoing).toHaveCSS('transition-property', 'none');
+  await expect(outgoing).toHaveCSS('opacity', '0');
+  const watch = await watchForStalePaint(page);
+  await page.goBack();
+  await expectInvoicesSettled(page);
+  const loaded = page.waitForResponse(asset);
+  chunk.release();
+  await (await loaded).finished();
+  await page.waitForLoadState('networkidle');
+  await expectInvoicesSettled(page);
+  expect(await watch.evaluate(stop => stop())).toEqual([]);
 });
+
+for (const outcome of ['success', 'error']) {
+  test(`On-chain → Payments → Invoices: a superseded ${outcome} cannot repaint the settled page`, async ({ page }) => {
+    await installSyntheticApi(page);
+    // Simulate a transport that delivers the abandoned response despite abort.
+    await page.addInitScript(() => {
+      const fetch = window.fetch;
+      window.fetch = (input, init) => fetch(input, String(input).includes('/lnd-lab/payments?')
+        ? { ...init, signal: null } : init);
+    });
+    const payments = gate();
+    const api = '**/api/v1/nodes/lnd-lab/payments?*';
+    await page.route(api, async route => {
+      await payments.wait;
+      if (outcome === 'success') return route.fallback();
+      await route.fulfill({ status: 400, json: { error: {
+        code: 'invalid_request', message: 'Payments unavailable.', request_id: '00000000-0000-4000-8000-0000000009fe',
+        operation_id: null, outcome: 'not_applicable',
+      } } });
+    });
+    await page.goto('/nodes/lnd-lab/onchain');
+    await expect(page.getByRole('link', { name: /Open transaction / }).first()).toBeVisible();
+    await expect(page.getByTestId('page-cursor')).toHaveCount(0);
+    const requested = page.waitForRequest(api);
+    await page.locator('a[href="/nodes/lnd-lab/payments"]').first().click();
+    await requested;
+    await expect(page.getByTestId('page-cursor')).toBeVisible();
+    const watch = await watchForStalePaint(page);
+    await page.locator('a[href="/nodes/lnd-lab/invoices"]').first().click();
+    await expectInvoicesSettled(page);
+    const late = page.waitForResponse(api);
+    payments.release();
+    const response = await late;
+    expect(response.status()).toBe(outcome === 'success' ? 200 : 400);
+    await response.finished();
+    await page.waitForLoadState('networkidle');
+    await expectInvoicesSettled(page);
+    expect(await watch.evaluate(stop => stop())).toEqual([]);
+  });
+}
 
 test('terminal failure reveals the existing retry action and retry starts a new page episode', async ({ page }) => {
   await installSyntheticApi(page);

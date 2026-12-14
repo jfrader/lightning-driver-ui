@@ -10,10 +10,10 @@ const blink = keyframes({ '0%, 100%': { opacity: 1 }, '50%': { opacity: .2 } });
 const enter = keyframes({ from: { opacity: 0 }, to: { opacity: 1 } });
 const Frame = styled.div({ position: 'relative', minInlineSize: 0 });
 const Body = styled.div({
-  transition: `opacity ${PAGE_BODY_FADE_MS}ms ${theme.motion.easeStandard}`,
-  '&[data-phase="pending"]': { opacity: 0 },
+  '&[inert]': { opacity: 0, transition: `opacity ${PAGE_BODY_FADE_MS}ms ${theme.motion.easeStandard}` },
+  '&[data-phase="pending"]': { visibility: 'hidden' },
   '&[data-phase="entering"]': { animation: `${enter} ${PAGE_BODY_FADE_MS}ms ${theme.motion.easeStandard}` },
-  [REDUCED_MOTION_MEDIA]: { transition: 'none', animation: 'none !important' },
+  [REDUCED_MOTION_MEDIA]: { transition: 'none !important', animation: 'none !important' },
 });
 const Cursor = styled.span({
   position: 'absolute', top: 14, left: 10, width: 8, height: 16, borderRadius: 2,
@@ -24,7 +24,7 @@ const Cursor = styled.span({
 });
 
 type PendingRegionProps = { pending: boolean; label: string; children?: ReactNode } & (
-  | { mode?: 'page' }
+  | { mode?: 'page'; outgoing?: boolean }
   | { mode: 'local'; identity: string; refreshing?: boolean }
 );
 
@@ -90,7 +90,7 @@ export function LocalPending({ label }: { label: string }) {
 }
 
 /** One page episode; callers aggregate code and blocking data before passing pending. */
-function PageRegion({ pending, label, children }: PendingRegionProps) {
+function PageRegion({ pending, outgoing, label, children }: Extract<PendingRegionProps, { mode?: 'page' }>) {
   const reduced = useMediaQuery(REDUCED_MOTION_QUERY);
   const [entering, setEntering] = useState(pending);
   const body = useRef<HTMLDivElement>(null);
@@ -111,7 +111,7 @@ function PageRegion({ pending, label, children }: PendingRegionProps) {
     <>
       <VisuallyHidden role="status" aria-live="polite" aria-atomic="true">{active ? label : ''}</VisuallyHidden>
       <Frame data-testid="page-body" aria-busy={active} style={active ? { minHeight: height.current } : undefined}>
-        <Body ref={body} inert={pending} data-phase={pending ? 'pending' : active ? 'entering' : 'ready'}
+        <Body ref={body} inert={pending} data-phase={outgoing ? 'outgoing' : pending ? 'pending' : active ? 'entering' : 'ready'}
           onAnimationEnd={(event) => { if (event.target === event.currentTarget && !pending) setEntering(false); }}>
           <PageBusyContext value={active}>{children}</PageBusyContext>
         </Body>

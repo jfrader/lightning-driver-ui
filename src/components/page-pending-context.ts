@@ -1,16 +1,12 @@
-import { createContext, useContext, useId, useLayoutEffect, useRef } from 'react';
+import { createContext, useContext, useLayoutEffect, useRef } from 'react';
 
-export const PagePendingContext = createContext<((id: string, pending: boolean) => void) | null>(null);
+export const PagePendingContext = createContext<(() => () => void) | null>(null);
 
 /** Only explicit page prerequisites participate; local regions never call this adapter. */
 export function usePagePending(pending: boolean) {
-  const report = useContext(PagePendingContext);
-  const id = useId();
-  useLayoutEffect(() => {
-    report?.(id, pending);
-    return () => report?.(id, false);
-  }, [report, id, pending]);
-  return report !== null;
+  const register = useContext(PagePendingContext);
+  useLayoutEffect(() => pending ? register?.() : undefined, [register, pending]);
+  return register !== null;
 }
 
 /** Initial data and retry block the page; later snapshots and polling stay local. */
