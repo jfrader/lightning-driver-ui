@@ -20,7 +20,7 @@ export const HeaderControls = styled.div(({ theme }) => ({
   minInlineSize: 0,
   maxInlineSize: '100%',
   marginInlineStart: 'auto',
-  '&:empty': { display: 'none' },
+  '&:empty, &:has(> [data-page-header-actions]:empty)': { display: 'none' },
 }));
 
 const Title = styled.h2(({ theme }) => ({
@@ -29,21 +29,22 @@ const Title = styled.h2(({ theme }) => ({
   fontWeight: theme.fontWeight.semibold,
   minInlineSize: 0,
   overflowWrap: 'anywhere',
-  '&:has(+ :empty)': { gridColumn: '1 / -1' },
+  '&:has(+ :empty, + * > [data-page-header-actions]:empty)': { gridColumn: '1 / -1' },
 }));
 
 interface PageHeaderProps {
   title: string;
+  actions?: ReactNode;
   actionsRef?: Ref<HTMLDivElement>;
   /** 1 on screens outside a node, which have no node heading above them. */
   level?: 1 | 2;
 }
 
-export function PageHeader({ title, actionsRef, level = 2 }: PageHeaderProps) {
+export function PageHeader({ title, actions, actionsRef, level = 2 }: PageHeaderProps) {
   return (
     <HeaderRow>
       <Title as={level === 1 ? 'h1' : 'h2'}>{title}</Title>
-      <HeaderControls ref={actionsRef} />
+      <HeaderControls ref={actionsRef}>{actions}</HeaderControls>
     </HeaderRow>
   );
 }

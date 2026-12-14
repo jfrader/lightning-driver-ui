@@ -11,6 +11,7 @@ import { pageIdentity, pageLoadingLabel, pageTitle } from './page-metadata';
 import { useShellNode } from './use-shell-node';
 
 const Region = styled.div(({ theme }) => ({ display: 'flex', flexDirection: 'column', gap: theme.space[4], minInlineSize: 0 }));
+const ActionSlot = styled.div({ display: 'contents' });
 
 export function ContentRegion({ children }: { children: ReactNode }) {
   const { nodeId, node, isFormerNode, pathname } = useShellNode();
@@ -23,7 +24,7 @@ export function ContentRegion({ children }: { children: ReactNode }) {
   const routePending = route.loading && (!route.resolved || pageKey !== pageIdentity(route.resolved));
   const title = pageTitle(pathname);
   const [actions, setActions] = useState<HTMLDivElement | null>(null);
-  const header = title && <PageHeader title={title} level={nodeId ? 2 : 1} actionsRef={setActions} />;
+  const header = title && <PageHeader title={title} level={nodeId ? 2 : 1} actions={<ActionSlot ref={setActions} data-page-header-actions />} />;
   return (
     <Region>
       {node && <NodeHeader node={node} />}

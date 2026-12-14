@@ -1,4 +1,4 @@
-import { useCallback, useState, type ReactNode } from 'react';
+import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { PendingRegion } from './PendingRegion';
 import { PagePendingContext, usePagePending } from './page-pending-context';
 import { VisuallyHidden } from './VisuallyHidden';
@@ -6,23 +6,18 @@ import { VisuallyHidden } from './VisuallyHidden';
 export function PagePendingBoundary({ pageKey, pending, label, children }: {
   pageKey: string; pending: boolean; label: string; children: ReactNode;
 }) {
-  const [sources, setSources] = useState<Record<string, { pageKey: string; pending: boolean }>>({});
-  const report = useCallback((id: string, active: boolean) => {
-    setSources(previous => {
-      if (previous[id]?.pageKey === pageKey && previous[id]?.pending === active) return previous;
-      if (!active) {
-        if (!previous[id] || previous[id].pageKey !== pageKey) return previous;
-        const next = { ...previous };
-        delete next[id];
-        return next;
-      }
-      return { ...previous, [id]: { pageKey, pending: active } };
-    });
-  }, [pageKey]);
-  const blocked = pending || Object.values(sources).some(source => source.pageKey === pageKey && source.pending);
+  // Returning to the same URL is a new visit, not a resumption of its blockers.
+  const visit = useMemo(() => ({ pageKey }), [pageKey]);
+  const [sources, setSources] = useState<{ visit: typeof visit }[]>([]);
+  const register = useCallback(() => {
+    const source = { visit };
+    setSources(previous => [...previous, source]);
+    return () => setSources(previous => previous.filter(item => item !== source));
+  }, [visit]);
+  const blocked = pending || sources.some(source => source.visit === visit);
   return (
-    <PagePendingContext value={report}>
-      <PendingRegion pending={blocked} label={label}>{children}</PendingRegion>
+    <PagePendingContext value={register}>
+      <PendingRegion pending={blocked} outgoing={pending} label={label}>{children}</PendingRegion>
     </PagePendingContext>
   );
 }
