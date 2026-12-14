@@ -6,11 +6,13 @@ import { fleetQueryOptions } from '../../api/node-queries';
 import { keysOf } from '../../lib/guards';
 import { capabilityBlock, capabilityReasonText, nodeChoiceLabel } from '../nodes/labels';
 import { useConfirmInFlight } from '../operations/confirming';
-import { ACTION_SURFACES, FORM_DESTINATIONS, GLOBAL_DESTINATIONS, NODE_DESTINATIONS, surfacesFor } from './nav-model';
+import { FORM_DESTINATIONS } from './form-destinations';
+import { ACTION_SURFACES, GLOBAL_DESTINATIONS, NODE_DESTINATIONS, surfacesFor } from './nav-model';
 import { useShellNode } from './use-shell-node';
 import { TOUCH_TARGET } from '../../config';
 import { useDesktopShell } from './use-shell-layout';
 import { createCommandFilter, rankCommands } from './command-ranking';
+import { useInspectorCommand } from './use-inspector-command';
 
 interface NavPaletteProps {
   open: boolean;
@@ -29,14 +31,16 @@ export function NavPalette({ open, onOpenChange, recency }: NavPaletteProps) {
   const [query, setQuery] = useState('');
   const destination = { replace: true, state: { paletteEntry: false } } as const;
   const { nodeId, node } = useShellNode();
+  const context = useInspectorCommand(node);
   const fleet = useQuery(fleetQueryOptions());
   const switchLocked = useConfirmInFlight();
 
-  const items: (CommandPaletteItemRecord & { label: string })[] = [];
+  const items: (CommandPaletteItemRecord & { label: string; current?: () => boolean; run: () => void })[] = [];
   // Forms first: the palette is a shortcut to act, not only to navigate. On an empty query the
   // operator should see Pay invoice / Create invoice before a list of destinations.
   if (nodeId !== null && node) {
-    for (const form of FORM_DESTINATIONS.filter(
+    const forms = context ? [...FORM_DESTINATIONS, context] : FORM_DESTINATIONS;
+    for (const form of forms.filter(
       (form) => node.kind === 'lightning' && surfacesFor(node).includes(ACTION_SURFACES[form.capability]),
     )) {
       const reason = capabilityBlock(node, form.capability);
@@ -46,7 +50,11 @@ export function NavPalette({ open, onOpenChange, recency }: NavPaletteProps) {
         group: 'Open form',
         keywords: form.keywords,
         disabled: reason !== null,
-        onSelect: () => void navigate({ ...destination, to: form.to, params: { nodeId }, search: (previous) => ({ ...previous, palette: undefined }) }),
+        current: 'current' in form ? form.current : undefined,
+        run: () => void navigate({
+          ...destination, to: form.to, params: { nodeId, ...('params' in form ? form.params : {}) },
+          search: (previous) => ({ ...previous, palette: undefined }),
+        }),
       });
     }
   }
@@ -57,7 +65,7 @@ export function NavPalette({ open, onOpenChange, recency }: NavPaletteProps) {
         value: `go-${key}`,
         label,
         group: 'Go to',
-        onSelect: () => void navigate({ ...destination, to, params: { nodeId }, search: {} }),
+        run: () => void navigate({ ...destination, to, params: { nodeId }, search: {} }),
       });
     }
     if (!node || surfacesFor(node).includes('operations'))
@@ -66,13 +74,13 @@ export function NavPalette({ open, onOpenChange, recency }: NavPaletteProps) {
         label: 'Unresolved operations',
         group: 'Go to',
         keywords: 'unknown pending',
-        onSelect: () =>
+        run: () =>
           void navigate({ ...destination, to: '/nodes/$nodeId/operations', params: { nodeId }, search: { state: 'nonterminal' } }),
       });
   }
   for (const key of keysOf(GLOBAL_DESTINATIONS)) {
     const { label, to, keywords } = GLOBAL_DESTINATIONS[key];
-    items.push({ value: `go-${key}`, label, group: 'Go to', keywords, onSelect: () => void navigate({ ...destination, to, search: {} }) });
+    items.push({ value: `go-${key}`, label, group: 'Go to', keywords, run: () => void navigate({ ...destination, to, search: {} }) });
   }
   for (const other of fleet.data?.items ?? []) {
     if (other.id === nodeId) continue;
@@ -81,7 +89,7 @@ export function NavPalette({ open, onOpenChange, recency }: NavPaletteProps) {
       label: nodeChoiceLabel(other),
       group: 'Switch node',
       disabled: switchLocked,
-      onSelect: () => void navigate({ ...destination, to: '/nodes/$nodeId', params: { nodeId: other.id }, search: {} }),
+      run: () => void navigate({ ...destination, to: '/nodes/$nodeId', params: { nodeId: other.id }, search: {} }),
     });
   }
   items.push({
@@ -89,12 +97,12 @@ export function NavPalette({ open, onOpenChange, recency }: NavPaletteProps) {
     label: 'All nodes',
     group: 'Switch node',
     disabled: switchLocked,
-    onSelect: () => void navigate({ ...destination, to: '/fleet', search: {} }),
+    run: () => void navigate({ ...destination, to: '/fleet', search: {} }),
   });
   const ranked = rankCommands(items, query, recency.values);
   // Re-register the collection when its order changes; retained floating-list indices otherwise
   // follow the old order. Keep the input mounted so typing and focus remain uninterrupted.
-  const resultOrderKey = JSON.stringify(ranked.map((item) => item.value));
+  const resultOrderKey = JSON.stringify([context?.params, ...ranked.map((item) => item.value)]);
 
   return (
     <CommandPalette
@@ -106,9 +114,10 @@ export function NavPalette({ open, onOpenChange, recency }: NavPaletteProps) {
       open={open}
       onOpenChange={(next) => { if (!selected.current) onOpenChange(next); }}
       onSelect={(item) => {
-        if (item.disabled) return;
+        if (item.disabled || item.current?.() === false) return;
         recency.values.set(item.value, ++recency.sequence);
         selected.current = true;
+        item.run();
       }}
       slotProps={{
         input: { onChange: (event) => setQuery(event.currentTarget.value) },

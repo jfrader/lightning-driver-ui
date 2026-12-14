@@ -35,6 +35,7 @@ export const ChannelsPage = lazyRouteComponent(() => import('../features/channel
 export const OpenChannelPage = lazyRouteComponent(() => import('../features/channels/OpenChannelPage'), 'OpenChannelPage');
 export const CloseChannelPage = lazyRouteComponent(() => import('../features/channels/CloseChannelPage'), 'CloseChannelPage');
 export const PeersPage = lazyRouteComponent(() => import('../features/peers/PeersPage'), 'PeersPage');
+export const DisconnectPeerEntry = lazyRouteComponent(() => import('../features/shell/DisconnectPeerEntry'), 'DisconnectPeerEntry');
 export const ConnectPeerPage = lazyRouteComponent(() => import('../features/peers/ConnectPeerPage'), 'ConnectPeerPage');
 
 export const OperationsPage = lazyRouteComponent(() => import('../features/operations/OperationsPage'), 'OperationsPage');
