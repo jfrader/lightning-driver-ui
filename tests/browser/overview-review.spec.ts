@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import examples from '../../contract/examples.v1.json' with { type: 'json' };
 import { fixture, installSyntheticApi, operation, unresolvedOperation } from './synthetic-api';
 import { expectNoHorizontalOverflow, isPhone } from './support';
@@ -53,20 +53,73 @@ for (const path of ['/nodes/lnd-lab', `/nodes/lnd-lab/payments?selected=${PAYMEN
   });
 }
 
-test('the keyboard-focused phone review primary action sits at least 12px above the tab bar', async ({ page }) => {
-  test.skip(!isPhone(page), 'phone shell only');
-  await installSyntheticApi(page);
-  await page.goto(REVIEW_PATH);
+async function focusPayment(page: Page) {
   const pay = page.getByRole('button', { name: 'Pay with passkey' });
   await expect(pay).toBeVisible();
   await pay.focus();
   await page.keyboard.press('Shift+Tab');
   await page.keyboard.press('Tab');
   await expect(pay).toBeFocused();
+}
+
+async function expectPaymentClearance(page: Page) {
+  const pay = page.getByRole('button', { name: 'Pay with passkey' });
+  await expect(pay).toBeFocused();
   const tabs = await page.getByRole('navigation', { name: 'Sections' }).boundingBox();
   const action = await pay.boundingBox();
   if (!tabs || !action) throw new Error('Missing geometry');
   expect(action.y + action.height).toBeLessThan(tabs.y - TAB_BAR_CLEARANCE_PX);
+}
+
+test('a late live operations chunk preserves phone header height and focused payment clearance', async ({ page }) => {
+  test.skip(!isPhone(page), 'phone shell only');
+  await installSyntheticApi(page);
+  const chunk = '**/assets/LiveOperationsButton-*.js';
+  const requested = page.waitForRequest(chunk);
+  let release!: () => void;
+  const ready = new Promise<void>(resolve => { release = resolve; });
+  await page.route(chunk, async route => {
+    await ready;
+    await route.continue();
+  });
+  await page.goto(REVIEW_PATH, { waitUntil: 'domcontentloaded' });
+  await requested;
+  const header = page.getByRole('banner');
+  const live = page.getByRole('button', { name: '1 unresolved operation', exact: true });
+  await expect(page.getByRole('button', { name: 'Send and receive' })).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  await focusPayment(page);
+  await expect(live).toHaveCount(0);
+  const height = await header.evaluate(element => element.getBoundingClientRect().height);
+  release();
+  await expect(live).toBeVisible();
+  await expectPaymentClearance(page);
+  expect(await header.evaluate(element => element.getBoundingClientRect().height)).toBe(height);
+});
+
+test('the keyboard-focused phone review primary action sits at least 12px above the tab bar', async ({ page }) => {
+  test.skip(!isPhone(page), 'phone shell only');
+  await installSyntheticApi(page);
+  await page.goto(REVIEW_PATH);
+  await focusPayment(page);
+  await expectPaymentClearance(page);
+});
+
+test('phone review keeps keyboard focus clear when content above it grows', async ({ page }) => {
+  test.skip(!isPhone(page), 'phone shell only');
+  await installSyntheticApi(page);
+  await page.goto(REVIEW_PATH);
+  await expect(page.getByRole('button', { name: '1 unresolved operation' })).toBeVisible();
+  await focusPayment(page);
+  await page.getByRole('main').evaluate(main => new Promise<void>(resolve => {
+    const observer = new ResizeObserver(() => {
+      observer.disconnect();
+      resolve();
+    });
+    observer.observe(main, { box: 'border-box' });
+    main.style.paddingBlockStart = '8rem';
+  }));
+  await expectPaymentClearance(page);
 });
 
 test('the full recipient wraps inside the consent block without clipping', async ({ page }) => {
