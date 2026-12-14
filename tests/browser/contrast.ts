@@ -43,7 +43,14 @@ export function readContrastSamples(elements: Element[]): ContrastSample[] {
   const context = canvas.getContext('2d', { willReadFrequently: true });
   if (!context) throw new Error('Contrast measurements require a canvas color converter');
   const converted = new Map<string, string>();
-  const rgb = (color: string): string => {
+  const describe = (element: Element) => {
+    const role = element.getAttribute('data-contrast') ?? element.getAttribute('data-control') ?? element.id;
+    return `<${element.localName}>${role ? ` (${role})` : ''}`;
+  };
+  const rgb = (element: Element, property: 'color' | 'backgroundColor' | 'borderTopColor' | 'outlineColor'): string => {
+    if (!element.isConnected) throw new Error(`Cannot read ${property} on detached ${describe(element)}`);
+    const color = getComputedStyle(element)[property].trim();
+    if (!color) throw new Error(`Empty computed ${property} on ${describe(element)}`);
     if (/^rgba?\(/.test(color)) return color;
     const cached = converted.get(color);
     if (cached) return cached;
@@ -59,24 +66,23 @@ export function readContrastSamples(elements: Element[]): ContrastSample[] {
   const backgrounds = (element: Element | null): string[] => {
     const colors: string[] = [];
     for (let current = element; current; current = current.parentElement) {
-      colors.push(rgb(getComputedStyle(current).backgroundColor));
+      colors.push(rgb(current, 'backgroundColor'));
     }
     return colors;
   };
   return elements.flatMap((element): ContrastSample[] => {
-    const style = getComputedStyle(element);
     const inside = backgrounds(element);
     if (element.hasAttribute('data-control')) {
       const outside = backgrounds(element.parentElement);
-      const border = rgb(style.borderTopColor);
+      const border = rgb(element, 'borderTopColor');
       (element as HTMLElement).focus();
       return [
         { role: `control/${element.getAttribute('data-control')}`, kind: 'control', foreground: border, backgrounds: [inside, outside] },
-        { role: `focus/${element.getAttribute('data-control')}`, kind: 'focus', foreground: rgb(getComputedStyle(element).outlineColor), backgrounds: [outside] },
+        { role: `focus/${element.getAttribute('data-control')}`, kind: 'focus', foreground: rgb(element, 'outlineColor'), backgrounds: [outside] },
       ];
     }
     const role = element.getAttribute('data-contrast')!;
-    return [{ role, kind: role.split('/').at(-1) === 'text' ? 'primaryText' : 'informationalText', foreground: rgb(style.color), backgrounds: [inside] }];
+    return [{ role, kind: role.split('/').at(-1) === 'text' ? 'primaryText' : 'informationalText', foreground: rgb(element, 'color'), backgrounds: [inside] }];
   });
 }
 

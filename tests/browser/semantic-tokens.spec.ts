@@ -172,12 +172,20 @@ for (const locale of ['en-US', 'de-DE']) test.describe(locale, () => {
       root.prepend(fixture);
     }, { surfaces, overlays, textRoles });
 
-    for (const [width, enlarged] of [[390, false], [1440, false], [390, true], [1440, true]] as const) {
+    async function resizePayments(width: number) {
       await page.setViewportSize({ width, height: 1000 });
-      await heading.evaluate(element => element.setAttribute('data-contrast', 'painted-heading/text'));
+      await expect(page.locator(width === 390 ? 'li [data-row-primary]' : 'tr [data-row-primary]').first()).toBeVisible();
+    }
+
+    const headingRole = 'painted-heading/text';
+    for (const [width, enlarged] of [[390, false], [1440, false], [390, true], [1440, true]] as const) {
+      await resizePayments(width);
       if (width === 390 && enlarged) await doubleText(page);
+      await expect(heading).toBeVisible();
+      await heading.evaluate((element, role) => element.setAttribute('data-contrast', role), headingRole);
       await expect(page.locator('#semantic-probes [data-contrast]')).toHaveCount(surfaces.length * overlays.length * textRoles.length);
       const samples = await page.locator('[data-contrast], [data-control]').evaluateAll(readContrastSamples);
+      expect(samples.filter(sample => sample.role === headingRole), `${theme}/${width}/${headingRole}`).toHaveLength(1);
       const results = samples.map(evaluateContrast);
       await test.info().attach(`contrast-${width}-${enlarged ? '200' : '100'}`, { body: JSON.stringify(results), contentType: 'application/json' });
       for (const result of results) expect(result.ratio, `${theme}/${width}/${result.role}`).toBeGreaterThanOrEqual(result.minimum);
@@ -192,8 +200,7 @@ for (const locale of ['en-US', 'de-DE']) test.describe(locale, () => {
     await expect(focus).toHaveCSS('transition-duration', '0s');
     await page.emulateMedia({ forcedColors: 'active' });
     for (const width of [390, 1440]) {
-      await page.setViewportSize({ width, height: 1000 });
-      await expect(page.locator(width === 390 ? 'li [data-row-primary]' : 'tr [data-row-primary]').first()).toBeVisible();
+      await resizePayments(width);
       await expect(selected).toHaveCSS('outline-style', 'solid');
       await focus.focus();
       await expect(focus).toHaveCSS('outline-style', 'solid');
