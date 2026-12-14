@@ -19,7 +19,7 @@ export function GlobalMoneyActions({ node, nodeId }: { node: NodeSummary | null;
   const sheet = useMoneySheet();
   const desktop = useDesktopShell();
   const size = useControlSize();
-  const invoker = useContext(OverlayInvokerContext);
+  const invoker = useContext(OverlayInvokerContext)?.target;
   const open = !!(sheet.search.send || sheet.search.receive);
   const [activated, setActivated] = useState(open);
   const trigger = useRef<HTMLButtonElement>(null);

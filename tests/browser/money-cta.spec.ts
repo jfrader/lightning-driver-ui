@@ -22,6 +22,9 @@ for (const width of [390, 1440]) {
         await installSyntheticApi(page);
         const pathname = `/nodes/lnd-lab${entry.page ? `/${entry.page}` : ''}`;
         await page.goto(pathname);
+        if (!entry.page && (entry.action === 'new_address' || entry.action === 'send_onchain')) {
+          await page.getByRole('button', { name: 'More actions' }).click();
+        }
         await page.getByRole('button', { name: entry.label, exact: true }).click();
         const morph = page.getByRole('dialog', { name: 'Send and receive', exact: true });
         await expect(morph).toBeVisible();

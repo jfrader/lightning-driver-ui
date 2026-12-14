@@ -16,6 +16,7 @@ import { parseWireDecimal } from '../../lib/money';
 import { formatByteSize, formatBytes } from '../../lib/size';
 import { NETWORK_LABEL } from '../nodes/labels';
 import { useCurrentNode } from '../nodes/use-current-node';
+import { Sparkline } from '../overview/Sparkline';
 import { numberValue, unitValue } from '../display/quantity';
 import { surfacesFor } from '../shell/nav-model';
 import { useControlSize } from '../shell/use-shell-layout';
@@ -97,6 +98,8 @@ export function BitcoinOverview() {
             />
           </Section>
           <Section title="Mempool">
+            <Sparkline node={node} metric="Transactions" unit="transactions" value={info.mempool.transactions}
+              at={query.isError || info.stale ? null : info.observed_at} />
             <DetailList
               items={[
                 { label: 'Transactions', value: numberValue(info.mempool.transactions) },

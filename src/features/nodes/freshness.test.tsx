@@ -17,7 +17,7 @@ describe('node data freshness', () => {
   });
 
   it('shows missing balances as not reported, never as zero, and draws no bar for them', async () => {
-    renderApp(`/nodes/${readOnlyNode.id}`);
+    const { user } = renderApp(`/nodes/${readOnlyNode.id}`);
     const panel = await balancesPanel();
     expect(await panel.findByText('120,000 sat')).toBeInTheDocument();
     expect(panel.getAllByText('Not reported')).toHaveLength(4);
@@ -29,7 +29,9 @@ describe('node data freshness', () => {
     }
     expect(onchain.getByText('Unconfirmed').nextElementSibling).toHaveTextContent('0 sat');
     expect(channels.queryByRole('img')).not.toBeInTheDocument();
-    expect(onchain.getByText('Confirmed 100.0% · Unconfirmed 0.0%')).toBeInTheDocument();
+    await user.click(onchain.getByRole('button', { name: 'Shares' }));
+    expect(onchain.getByText('Confirmed · 120,000 sat · 100.0% of 120,000 sat')).toBeVisible();
+    expect(onchain.getByText('Unconfirmed · 0 sat · 0.0% of 120,000 sat')).toBeVisible();
   });
 
   it('shows an offline node without an observation as unavailable instead of empty balances', async () => {

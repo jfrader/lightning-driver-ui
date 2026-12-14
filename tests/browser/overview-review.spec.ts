@@ -153,7 +153,8 @@ test('a long policy amount wraps instead of widening the document', async ({ pag
   ]) {
     await page.setViewportSize(size);
     await page.goto('/nodes/lnd-lab');
-    await expect(page.getByRole('main')).toBeVisible();
+    await page.getByRole('button', { name: 'Node details and policy' }).click();
+    await expect(page.getByText('Routing fee cap')).toBeVisible();
     await page.waitForLoadState('networkidle');
     await expectNoHorizontalOverflow(page);
   }
