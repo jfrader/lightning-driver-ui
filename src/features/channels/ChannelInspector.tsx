@@ -1,26 +1,24 @@
-import type { ReactNode } from 'react';
-import { styled } from '@jfrader/ui';
+import { Flex, styled } from '@jfrader/ui';
 import { Mono } from '../../components/text';
 import type { Channel, NodeSummary } from '../../api/types';
 import { ButtonLink } from '../../components/ButtonLink';
 import { DetailList, type DetailItem } from '../../components/DetailList';
-import { Section } from '../../components/Section';
+import { Disclosure } from '../../components/Disclosure';
 import { Amount, MsatAmount } from '../display/Amount';
-import { Identifier } from '../display/Identifier';
+import { Identifier, ShortIdentifier } from '../display/Identifier';
 import { NotReported } from '../display/NotReported';
 import { ShareSwatch } from '../display/ShareSwatch';
-import { StateWord } from '../display/StateWord';
 import { CapabilityAction } from '../nodes/CapabilityAction';
 import { useControlSize } from '../shell/use-shell-layout';
-import { CHANNEL_STATE, CLOSE_TYPE, channelName, isClosable } from './labels';
+import { ChannelStateCell } from './ChannelCells';
+import { isClosable } from './is-closable';
+import { CLOSE_TYPE, channelName } from './labels';
 import { channelLiquidity, LIQUIDITY_PARTS, type ChannelLiquidity } from './liquidity';
 import { LiquidityBar } from './LiquidityBar';
 
 const Stack = styled.div(({ theme }) => ({ display: 'grid', gap: theme.space[4], minInlineSize: 0 }));
 
 const Keyed = styled.span({ display: 'inline-flex', alignItems: 'center' });
-
-const Note = styled.p(({ theme }) => ({ margin: 0, fontSize: theme.textSize.sm, color: theme.color.textMuted }));
 
 function balanceItems(channel: Channel, liquidity: ChannelLiquidity | null): DetailItem[] {
   const capacity: DetailItem = { label: 'Capacity', numeric: true, value: <Amount value={channel.capacity_sat} unit="sat" /> };
@@ -50,33 +48,26 @@ function balanceItems(channel: Channel, liquidity: ChannelLiquidity | null): Det
 }
 
 interface ChannelInspectorProps {
-  /** The selected channel, or `null` when its id is not on the loaded page. */
-  channel: Channel | null;
+  channel: Channel;
   node: NodeSummary;
-  close: ReactNode;
 }
 
 /** One channel: the same numbers as its row, plus spendable, identifiers and the close entry. */
-export function ChannelInspector({ channel, node, close }: ChannelInspectorProps) {
+export default function ChannelInspector({ channel, node }: ChannelInspectorProps) {
   const size = useControlSize();
-  if (!channel) {
-    return (
-      <Section title="Channel" action={close}>
-        <Note>This channel is not on the loaded page.</Note>
-      </Section>
-    );
-  }
   const liquidity = channelLiquidity(channel);
   const name = channelName(channel);
-  const identity: DetailItem[] = [
-    { label: 'State', value: <StateWord state={CHANNEL_STATE[channel.state]} /> },
+  const facts: DetailItem[] = [
+    ...balanceItems(channel, liquidity),
     {
       label: 'Visibility',
       value: channel.private === null ? <NotReported /> : channel.private ? 'Private' : 'Public',
     },
-    { label: 'Short channel ID', value: channel.short_channel_id ? <Mono size="sm" wrap>{channel.short_channel_id}</Mono> : <NotReported /> },
-    { label: 'Channel ID', value: <Mono size="sm" wrap>{channel.id}</Mono> },
     ...(channel.close_type === null ? [] : [{ label: 'Close type', value: CLOSE_TYPE[channel.close_type] }]),
+  ];
+  const identity: DetailItem[] = [
+    { label: 'Short channel ID', stacked: true, value: channel.short_channel_id ? <Identifier value={channel.short_channel_id} label="Short channel ID" grouped={false} /> : <NotReported /> },
+    { label: 'Channel ID', stacked: true, value: <Identifier value={channel.id} label="Channel ID" grouped={false} /> },
     { label: 'Peer', stacked: true, value: <Identifier value={channel.peer_pubkey} label="Peer" /> },
     {
       label: 'Funding outpoint',
@@ -86,27 +77,31 @@ export function ChannelInspector({ channel, node, close }: ChannelInspectorProps
     { label: 'Node state', value: <Mono size="sm" wrap>{channel.backend_state}</Mono> },
   ];
   return (
-    <Section title={`Channel ${name}`} action={close}>
-      <Stack>
-        {liquidity ? <LiquidityBar name={name} liquidity={liquidity} size="detail" /> : <NotReported>Balances not reported</NotReported>}
-        <DetailList items={balanceItems(channel, liquidity)} />
+    <Stack>
+      <Flex wrap gap="sm" align="center">
+        <ShortIdentifier value={channel.peer_pubkey} />
+        <ChannelStateCell channel={channel} />
+      </Flex>
+      {liquidity ? <LiquidityBar name={name} liquidity={liquidity} size="detail" /> : <NotReported>Balances not reported</NotReported>}
+      <DetailList items={facts} />
+      <Disclosure value="technical" label="Technical details">
         <DetailList items={identity} />
-        {isClosable(channel) && (
-          <CapabilityAction node={node} capability="close_channel">
-            <ButtonLink
-              to="/nodes/$nodeId/channels/$channelId/close"
-              params={{ nodeId: node.id, channelId: channel.id }}
-              search
-              size={size}
-              variant="outline"
-              tone="danger"
-              style={{ justifySelf: 'start' }}
-            >
-              Close channel…
-            </ButtonLink>
-          </CapabilityAction>
-        )}
-      </Stack>
-    </Section>
+      </Disclosure>
+      {isClosable(channel) && (
+        <CapabilityAction node={node} capability="close_channel">
+          <ButtonLink
+            to="/nodes/$nodeId/channels/$channelId/close"
+            params={{ nodeId: node.id, channelId: channel.id }}
+            search
+            size={size}
+            variant="outline"
+            tone="danger"
+            style={{ justifySelf: 'start' }}
+          >
+            Close channel…
+          </ButtonLink>
+        </CapabilityAction>
+      )}
+    </Stack>
   );
 }
