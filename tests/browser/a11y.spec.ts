@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { scanAccessibility } from './accessibility';
 import { installSyntheticApi, operation } from './synthetic-api';
 import { expectNoHorizontalOverflow, isPhone } from './support';
 
@@ -29,11 +30,25 @@ async function tabUntil(page: Page, target: Locator, limit = 60) {
   throw new Error(`Not reached in ${limit} Tab presses`);
 }
 
+test('axe reports deficient final contrast even when the initial frame passes', async ({ page }) => {
+  await page.setContent(`
+    <style>
+      @keyframes dim { from { color: black } to { color: #aaa } }
+      #sample { background: white; animation: dim 1s step-end forwards }
+    </style>
+    <p id="sample">Low contrast after the animation</p>
+  `);
+  await expect(page.locator('#sample')).toHaveCSS('color', 'rgb(0, 0, 0)');
+  const result = await scanAccessibility(page);
+  const contrast = result.violations.find(item => item.id === 'color-contrast');
+  expect(contrast).toMatchObject({ impact: 'serious', nodes: [{ target: ['#sample'] }] });
+});
+
 test.describe('reduced motion', () => {
   /** Counts `Element.animate` and `document.startViewTransition` calls from the first script on. */
   async function recordMotion(page: Page) {
     await page.addInitScript(() => {
-      const motion = { animate: 0, viewTransitions: 0 };
+      const motion = { animate: 0, viewTransitions: 0, snapshots: [] as string[] };
       Object.assign(window, { __motion: motion });
       const animate = Element.prototype.animate;
       Element.prototype.animate = function counted(this: Element, ...args: Parameters<Element['animate']>) {
@@ -44,11 +59,18 @@ test.describe('reduced motion', () => {
       if (start) {
         document.startViewTransition = ((update?: ViewTransitionUpdateCallback) => {
           motion.viewTransitions += 1;
-          return start(update);
+          const transition = start(update);
+          void transition.ready.then(() => {
+            for (const phase of ['old', 'new']) {
+              const style = getComputedStyle(document.documentElement, `::view-transition-${phase}(root)`);
+              motion.snapshots.push(`${style.animationDuration} ${style.animationTimingFunction}`);
+            }
+          });
+          return transition;
         }) as typeof document.startViewTransition;
       }
     });
-    return () => page.evaluate(() => (window as unknown as { __motion: { animate: number; viewTransitions: number } }).__motion);
+    return () => page.evaluate(() => (window as unknown as { __motion: { animate: number; viewTransitions: number; snapshots: string[] } }).__motion);
   }
 
   async function changeScreenThenTheme(page: Page, motion: () => Promise<{ animate: number; viewTransitions: number }>) {
@@ -59,7 +81,7 @@ test.describe('reduced motion', () => {
     await page.getByRole('navigation', { name: nav }).getByRole('link', { name: isPhone(page) ? 'More' : 'Channels' }).click();
     await expect(page.getByRole('radiogroup', { name: 'Theme' })).toBeVisible();
     await expect(page.getByTestId('page-body')).toHaveAttribute('aria-busy', 'false');
-    expect(await motion()).toEqual({ animate: 0, viewTransitions: 0 });
+    expect(await motion()).toEqual({ animate: 0, viewTransitions: 0, snapshots: [] });
     await page.getByRole('radiogroup', { name: 'Theme' }).getByRole('radio', { name: 'Light' }).click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   }
@@ -68,14 +90,46 @@ test.describe('reduced motion', () => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     const motion = await recordMotion(page);
     await changeScreenThenTheme(page, motion);
-    expect(await motion()).toEqual({ animate: 0, viewTransitions: 0 });
+    expect(await motion()).toEqual({ animate: 0, viewTransitions: 0, snapshots: [] });
   });
 
   test('no preference: page navigation leaves the root alone and the theme crossfades once', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     const motion = await recordMotion(page);
     await changeScreenThenTheme(page, motion);
-    expect(await motion()).toEqual({ animate: 0, viewTransitions: 1 });
+    const timing = '0.18s cubic-bezier(0.2, 0, 0, 1)';
+    await expect.poll(motion).toEqual({ animate: 0, viewTransitions: 1, snapshots: [timing, timing] });
+  });
+
+  test('theme changes still apply without the view transition API', async ({ page }) => {
+    await page.addInitScript(() => Reflect.deleteProperty(Document.prototype, 'startViewTransition'));
+    const motion = await recordMotion(page);
+    await changeScreenThenTheme(page, motion);
+    expect(await motion()).toEqual({ animate: 0, viewTransitions: 0, snapshots: [] });
+  });
+
+  test('controls and portal presence respond to a live motion preference change', async ({ page }) => {
+    await installSyntheticApi(page);
+    await page.goto('/more');
+    const button = page.getByTestId('page-body').getByRole('button', { name: 'Sign out', exact: true });
+    await expect(button).toBeVisible();
+    // Exercise both panel slots outside the app tree without depending on a particular drawer.
+    await page.evaluate(() => {
+      const panel = document.createElement('div');
+      panel.dataset.theme = 'dark';
+      panel.id = 'panel-probe';
+      panel.style.transition = 'opacity var(--ui-motion-duration-slow) var(--ui-motion-ease-standard), transform var(--ui-motion-duration-presence) var(--ui-motion-ease-presence)';
+      document.body.append(panel);
+    });
+    const panel = page.locator('#panel-probe');
+    const easing = 'cubic-bezier(0.2, 0, 0, 1)';
+    await expect(button).toHaveCSS('transition-duration', '0.12s');
+    await expect(button).toHaveCSS('transition-timing-function', easing);
+    await expect(panel).toHaveCSS('transition-duration', '0.24s, 0.24s');
+    await expect(panel).toHaveCSS('transition-timing-function', `${easing}, ${easing}`);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await expect(button).toHaveCSS('transition-duration', '0s');
+    await expect(panel).toHaveCSS('transition-duration', '0s, 0s');
   });
 });
 

@@ -146,8 +146,7 @@ Override existing generic motion slots rather than introducing a parallel durati
 | `motion.duration.slow` | 240ms | Larger panel entrance |
 | `motion.duration.presence` | 240ms | Inspector/drawer presence |
 
-- Standard easing: `cubic-bezier(0.2, 0, 0, 1)`.
-- Presence easing: `cubic-bezier(0.16, 1, 0.3, 1)`.
+- Standard and presence easing share `cubic-bezier(0.2, 0, 0, 1)`.
 - Drawer entrance combines opacity with at most 16px translation toward its final position. The quick response and long settling tail provide spring-like feel without overshoot, bounce or a physics dependency.
 - Drawer exit uses 180ms standard easing. Do not delay state changes, focus restoration or navigation until exit completes.
 - Hover and active transitions affect only explicitly named colors, borders and opacity. Do not use `transition: all`, row scaling or height animation.
@@ -155,9 +154,9 @@ Override existing generic motion slots rather than introducing a parallel durati
 - Theme changes switch token values atomically beneath the existing snapshot crossfade. Never tween individual foreground and background colors through potentially inaccessible intermediate combinations.
 - Reuse the provider’s existing view-transition behavior. The stylesheet must agree with its generic token values rather than establishing competing timings.
 
-Introduce **one app-level motion-utility seam** for applying these behaviors and reduced-motion overrides. Keep it small; no new animation framework.
+`src/features/appearance/motion-tokens.ts` defines the slots and easing. `motion.ts` applies them to the document and theme scopes (including portals) and supplies snapshot and reduced-motion rules to the appearance provider. The pending boundary receives the numeric base duration via config.
 
-If the redesign introduces a decorative terminal cursor, its contract is a 1,000ms stepped cycle, visible for half the cycle, stopping after four cycles in a visible state. This is not a replacement for the browser’s native editable caret.
+The loading cursor is a status indicator, not an interaction transition or editable caret. Start at full opacity and repeat a soft one-second blink from 1 to 0.2 and back using cubic-bezier(.25,.46,.45,.94) while active. Under reduced motion it stays fully visible.
 
 ### Reduced motion
 
@@ -197,7 +196,7 @@ Financial values retain monospace and tabular-number behavior regardless of the 
 - In normal-motion browser contexts, assert computed durations and easing for representative hover, page and inspector interactions. Inspect animation presence and final geometry rather than comparing screenshots.
 - In reduced-motion contexts, verify immediate final states, absent decorative animation, working dismissal and focus restoration, and no dependence on animation completion callbacks.
 - Test preference changes while an inspector is open. Exercise the no-view-transition fallback.
-- Use deterministic browser timing for a decorative cursor test if that feature is introduced; verify finite repetition and a stable visible reduced-motion state.
+- Hold a page prerequisite pending and verify continuous cursor repetition and a stable visible reduced-motion state.
 - Run axe without suppressing contrast failures. Retain explicit painted-focus and forced-colors inspection; computed styles alone do not prove either.
 - Follow `docs/visual-qa.md` across its screen/state inventory, in **both themes**, at normal and 200% text-only sizing. Include loading, error, empty, disabled, selected, hover, focus and inspector states.
 - Use the documented portrait sizes, short landscape and breakpoint neighbors, but derive transition boundaries from current configuration. The current aside breakpoint is **84rem**, while the QA document still describes **80rem**; include actual 84rem neighbors rather than claiming the older samples cover that transition.

@@ -349,10 +349,21 @@ for (const reducedMotion of ['reduce', 'no-preference'] as const) {
     const body = page.getByTestId('page-body').locator(':scope > :first-child');
     await expect(body).toHaveAttribute('inert', '');
     expect(await body.evaluate(element => getComputedStyle(element).transitionProperty)).toBe(reducedMotion === 'reduce' ? 'none' : 'opacity');
+    await expect(body).toHaveCSS('transition-duration', reducedMotion === 'reduce' ? '0s' : '0.18s');
+    if (reducedMotion !== 'reduce') await expect(body).toHaveCSS('transition-timing-function', 'cubic-bezier(0.2, 0, 0, 1)');
     expect(await page.getByTestId('page-cursor').evaluate(element => getComputedStyle(element).animationName === 'none')).toBe(reducedMotion === 'reduce');
     expect(await viewTransitions()).toEqual([]);
+    const entrances = await body.evaluateHandle(element => {
+      const durations: string[] = [];
+      element.addEventListener('animationstart', event => {
+        if (event.target === element) durations.push(getComputedStyle(element).animationDuration);
+      });
+      return durations;
+    });
     release();
     await expect(page.getByTestId('page-cursor')).toHaveCount(0);
+    expect(await entrances.jsonValue()).toEqual(reducedMotion === 'reduce' ? [] : ['0.18s']);
+    await expect(body).toHaveCSS('opacity', '1');
     await expect(body).not.toHaveAttribute('inert', '');
     await expect(page.getByTestId('page-body')).toHaveAttribute('aria-busy', 'false');
     expect(await identity.boundingBox()).toEqual(pendingBox);

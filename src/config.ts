@@ -1,3 +1,5 @@
+import { duration } from './features/appearance/motion-tokens';
+
 export const API_BASE_PATH = '/api/v1';
 
 /** Browser storage holds only these non-secret preferences: the last node ID and the theme choice. */
@@ -14,8 +16,8 @@ export const CONFIRM_TIMEOUT_MS = 30_000;
 export const NODE_REFRESH_MS = 30_000;
 export const INVOICE_RECEIPT_REFRESH_MS = 5_000;
 export const READ_STALE_MS = 10_000;
-/** Outgoing body fade only; never an indicator delay or a minimum loading hold. */
-export const PAGE_BODY_FADE_MS = 160;
+/** Body fades only; never an indicator delay or a minimum loading hold. */
+export const PAGE_BODY_FADE_MS = duration.base;
 /** Page prerequisites never impose a loading hold; bootstrap keeps the router defaults. */
 export const PAGE_ROUTE_PENDING_MIN_MS = 0;
 /** Floor between session re-checks, so a client clock ahead of the server cannot spin. */
