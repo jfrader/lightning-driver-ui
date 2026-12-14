@@ -30,8 +30,7 @@ export function LiveOperationsButton({ node }: { node: NodeSummary }) {
   const active = [...new Map(operations.data?.items.filter((operation) => operation.state === 'awaiting_confirmation' || isInFlight(operation.state)).map((operation) => [operation.id, operation])).values()];
   const more = !!(operations.data?.next_cursor || operations.data?.truncated);
   const total = operations.data ? `${formatInteger(BigInt(active.length))}${more ? '+' : ''}` : '…';
-  // "1 unresolved" / "2 unresolved": the word is the same, the count is localised.
-  const count = `${total} unresolved`;
+  const count = size === 'lg' ? total : `${total} unresolved`;
   const plural = more || PLURAL.select(active.length) !== 'one' ? 'operations' : 'operation';
 
   let content: ReactNode;

@@ -2,6 +2,7 @@ import { Suspense, lazy } from 'react';
 import { styled } from '@jfrader/ui';
 import { Outlet, useSearch } from '@tanstack/react-router';
 import { useCachedQueryData } from '../../api/use-cached-query-data';
+import { wrappingControlText } from '../../components/control-styles';
 import { Wordmark } from '../../components/Wordmark';
 import { OverlayInvokerContext } from '../../components/overlay-invoker-context';
 import { APP_VERSION, SIDEBAR_WIDTH, STRIP_HEIGHT, TAB_BAR_HEIGHT, TAB_BAR_CLEARANCE, TOUCH_TARGET } from '../../config';
@@ -111,13 +112,20 @@ const PhoneHeader = styled.header(({ theme }) => ({
   flexWrap: 'wrap',
   alignItems: 'center',
   gap: theme.space[2],
-  paddingBlock: theme.space[2],
+  paddingBlock: theme.space[1],
   paddingInline: theme.space[4],
   backgroundColor: theme.color.bgSoft,
   borderBlockEnd: `1px solid ${theme.color.border}`,
-  '& > :first-child': { flex: '1 1 7rem', minInlineSize: 0, inlineSize: 'auto' },
+  '& > :first-child': { flex: '1 1 50%' },
+  '& [role="combobox"]': {
+    ...wrappingControlText('lg'),
+    paddingInline: theme.space[1],
+    fontSize: theme.textSize.sm,
+  },
+  '& [data-ui="select-value"]': { whiteSpace: 'normal', overflowWrap: 'anywhere' },
   '& > :first-child + div': { flexWrap: 'nowrap' },
-  '& > :first-child + div button': { paddingInline: theme.space[1] },
+  '& > :first-child + div button': { paddingInline: theme.space[1], minInlineSize: TOUCH_TARGET },
+  '& > :first-child + div > button': { maxInlineSize: '6em', fontSize: theme.textSize.sm },
 }));
 
 const bottomClearance = `calc(${TAB_BAR_HEIGHT} + ${TAB_BAR_CLEARANCE} + env(safe-area-inset-bottom))`;

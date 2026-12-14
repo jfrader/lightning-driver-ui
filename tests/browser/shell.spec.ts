@@ -550,12 +550,46 @@ test('@layout phone navigation distinguishes the active parent and clears the sa
   }
 });
 
+const longNodeName = 'Blitznetzwerk Frankfurt am Main – Rechenzentrum Nord';
+
+for (const locale of ['en-US', 'de-DE']) test.describe(`phone chooser ${locale}`, () => {
+  test.use({ locale });
+  test('@layout the entire selected name and network fit beside the live controls', async ({ page }) => {
+    test.skip(!isPhone(page), 'phone chooser only');
+    await installSyntheticApi(page);
+    const node = fixture('node_lnd');
+    const label = locale === 'de-DE' ? longNodeName : node.label;
+    await page.route('**/api/v1/nodes/lnd-lab', route => route.fulfill({ json: { ...node, label } }));
+    await page.goto('/nodes/lnd-lab');
+    await expect(page.getByRole('button', { name: '1 unresolved operation' })).toHaveText('1');
+    await expect(page.getByRole('button', { name: 'Send and receive' })).toBeVisible();
+    const chooser = page.getByRole('combobox', { name: 'Node' });
+    const value = chooser.getByText(`${label} · Regtest`, { exact: true });
+    await expect(value).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    for (const enlarged of [false, true]) {
+      if (enlarged) await doubleText(page);
+      const fits = await value.evaluate(element => {
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        const text = range.getBoundingClientRect();
+        return [element, element.closest('[role="combobox"]')!].every(container => {
+          const box = container.getBoundingClientRect();
+          return text.left >= box.left - 1 && text.right <= box.right + 1 &&
+            text.top >= box.top - 1 && text.bottom <= box.bottom + 1;
+        });
+      });
+      expect(fits, `${label} at ${enlarged ? '200%' : '100%'}`).toBe(true);
+    }
+  });
+});
+
 test.describe('phone overview composition', () => {
   test.use({ locale: 'de-DE' });
   test('@layout node context and utilities precede the complete quick-action group', async ({ page }) => {
     test.skip(!isPhone(page), 'phone overview only');
     await installSyntheticApi(page);
-    const node = { ...fixture('node_lnd'), label: 'Blitznetzwerk Frankfurt am Main – Rechenzentrum Nord', unresolved_operation_count: '1' };
+    const node = { ...fixture('node_lnd'), label: longNodeName, unresolved_operation_count: '1' };
     await page.route('**/api/v1/nodes/lnd-lab', route => route.fulfill({ json: node }));
     await page.goto('/nodes/lnd-lab');
     const balances = page.getByRole('heading', { name: 'Balances', exact: true });
