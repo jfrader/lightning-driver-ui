@@ -513,3 +513,76 @@ test('@layout theme segments stay equal and separated', async ({ page }) => {
     expect(boxes[index].x - (boxes[index - 1].x + boxes[index - 1].width)).toBeGreaterThanOrEqual(2);
   }
 });
+
+test('@layout phone navigation distinguishes the active parent and clears the safe area', async ({ page }) => {
+  test.skip(!isPhone(page), 'bottom navigation only');
+  const inset = 34;
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { bottom: inset } });
+  await installSyntheticApi(page);
+  await page.goto('/nodes/lnd-lab/invoices');
+  const nav = page.getByRole('navigation', { name: 'Sections' });
+  const wallet = nav.getByRole('link', { name: 'Wallet' });
+  await expect(wallet).toHaveAttribute('aria-current', 'page');
+  const channels = nav.getByRole('link', { name: 'Channels' });
+  const fill = (link: typeof wallet) => link.evaluate(element => getComputedStyle(element).backgroundColor);
+  const selected = await fill(wallet);
+  expect(selected).not.toBe(await fill(channels));
+  await channels.click();
+  await page.mouse.move(0, 0);
+  await expect(channels).toHaveAttribute('aria-current', 'page');
+  await expect(nav.locator('[aria-current="page"]')).toHaveCount(1);
+  expect(await fill(channels)).toBe(selected);
+  await expect(page.getByRole('link', { name: 'Open channel…', exact: true })).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  for (const enlarged of [false, true]) {
+    if (enlarged) await doubleText(page);
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    const bar = await nav.evaluate(element => element.getBoundingClientRect().toJSON());
+    expect(bar.bottom).toBe(page.viewportSize()!.height);
+    for (const link of await nav.getByRole('link').all()) {
+      const box = await link.evaluate(element => element.getBoundingClientRect().toJSON());
+      expect(box.bottom).toBeLessThanOrEqual(bar.bottom - inset);
+      expect(Math.min(box.height, box.width)).toBeGreaterThanOrEqual(44);
+    }
+    const body = page.getByTestId('page-body');
+    expect(await body.evaluate(element => element.getBoundingClientRect().bottom)).toBeLessThanOrEqual(bar.top);
+  }
+});
+
+test.describe('phone overview composition', () => {
+  test.use({ locale: 'de-DE' });
+  test('@layout node context and utilities precede the complete quick-action group', async ({ page }) => {
+    test.skip(!isPhone(page), 'phone overview only');
+    await installSyntheticApi(page);
+    const node = { ...fixture('node_lnd'), label: 'Blitznetzwerk Frankfurt am Main – Rechenzentrum Nord', unresolved_operation_count: '1' };
+    await page.route('**/api/v1/nodes/lnd-lab', route => route.fulfill({ json: node }));
+    await page.goto('/nodes/lnd-lab');
+    const balances = page.getByRole('heading', { name: 'Balances', exact: true });
+    await expect(balances).toBeVisible();
+    await expect(page.getByRole('heading', { name: node.label, exact: true })).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    const button = (name: string) => page.getByRole('button', { name, exact: true });
+    const bounds = (element: Element) => {
+      const { top, bottom, left, right } = element.getBoundingClientRect();
+      return { top, bottom, left, right };
+    };
+    for (const enlarged of [false, true]) {
+      if (enlarged) await doubleText(page);
+      const live = await button('1 unresolved operation').evaluate(bounds);
+      const money = await button('Send and receive').evaluate(bounds);
+      expect(live.right).toBeLessThan(money.left);
+      expect(live.bottom).toBeGreaterThan(money.top);
+      const go = await button('Go to').evaluate(bounds);
+      const status = await page.getByRole('main').getByText('Online', { exact: true }).first().evaluate(bounds);
+      expect(status.right).toBeLessThan(go.left);
+      const actions = await Promise.all(['Pay invoice', 'Receive', 'More actions'].map(name => button(name).evaluate(bounds)));
+      expect(Math.min(...actions.map(action => action.top))).toBeGreaterThan(Math.max(go.bottom, status.bottom));
+      if (!enlarged) {
+        expect(Math.max(...actions.map(action => action.top))).toBeLessThan(Math.min(...actions.map(action => action.bottom)));
+        expect((await balances.evaluate(bounds)).top).toBeLessThan(300);
+      }
+      await expectNoHorizontalOverflow(page);
+    }
+  });
+});

@@ -1,13 +1,11 @@
 import { styled } from '@jfrader/ui';
 import { createLink } from '@tanstack/react-router';
 import { TOUCH_TARGET } from '../../config';
-import { groupOf, NODE_DESTINATIONS } from './nav-model';
-import { useShellNode } from './use-shell-node';
+import { NODE_DESTINATIONS, type DestinationGroup, type NodeDestination } from './nav-model';
 
 const Row = styled.nav(({ theme }) => ({
   display: 'flex',
   gap: theme.space[1],
-  marginBlockEnd: theme.space[4],
   paddingBlockEnd: '1px',
   borderBlockEnd: `1px solid ${theme.color.border}`,
   overflowX: 'auto',
@@ -33,16 +31,22 @@ const ItemAnchor = styled.a(({ theme }) => ({
 
 const Item = createLink(ItemAnchor);
 
+function revealCurrent(link: HTMLAnchorElement | null) {
+  link?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+}
+
 /** Phone only: the sibling destinations of a tab (Wallet: Payments, Invoices, On-chain). */
-export function GroupLinks() {
-  const { nodeId, node, destination } = useShellNode();
-  const group = destination ? groupOf(destination, node) : undefined;
-  if (nodeId === null || !destination || !group?.label || group.items.length < 2) return null;
+export function GroupLinks({ nodeId, destination, group }: {
+  nodeId: string;
+  destination: NodeDestination;
+  group: DestinationGroup;
+}) {
   return (
     <Row aria-label={group.label}>
       {group.items.map((key) => (
         <Item
           key={key}
+          ref={key === destination ? revealCurrent : undefined}
           to={NODE_DESTINATIONS[key].to}
           params={{ nodeId }}
           activeOptions={{ exact: true, includeSearch: false }}

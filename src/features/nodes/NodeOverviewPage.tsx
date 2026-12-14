@@ -32,6 +32,12 @@ const Overview = styled.div(({ theme }) => ({
   },
 }));
 
+const HeaderLine = styled(Flex)(({ theme }) => ({
+  [`@media not all and ${SHELL_QUERY}`]: {
+    '& > button': { paddingInline: theme.space[2] },
+  },
+}));
+
 const Pair = styled.div(({ theme }) => ({
   display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', gap: theme.space[6],
   '& > *': { minInlineSize: 0, flex: `1 1 ${ASIDE_WIDTH}`, overflowWrap: 'anywhere' },
@@ -47,16 +53,22 @@ export function NodeOverviewPage() {
   const operations = surfaces.includes('operations');
   return (
     <Overview key={node.id}>
-      <Flex wrap align="center" gap="sm">
-        {!desktop && <StateWord state={NODE_STATUS[node.status.status]} />}
-        {!desktop && palette && <Button variant="ghost" size="lg" onClick={palette.openPalette}>Go to</Button>}
-        <QuickActions node={node} />
-      </Flex>
-      {!desktop && operations && node.unresolved_operation_count !== '0' && (
-        <TextLink to="/nodes/$nodeId/operations" params={{ nodeId: node.id }} search={{ state: 'nonterminal' }}>
-          Unresolved operations: {formatInteger(BigInt(node.unresolved_operation_count))}
-        </TextLink>
+      {!desktop && (
+        <HeaderLine align="center" gap="sm" justify="between">
+          <Flex wrap align="center" gap="sm">
+            <StateWord state={NODE_STATUS[node.status.status]} />
+            {operations && node.unresolved_operation_count !== '0' && (
+              <TextLink to="/nodes/$nodeId/operations" params={{ nodeId: node.id }} search={{ state: 'nonterminal' }}>
+                Unresolved operations: {formatInteger(BigInt(node.unresolved_operation_count))}
+              </TextLink>
+            )}
+          </Flex>
+          {palette && <Button variant="ghost" size="lg" onClick={palette.openPalette}>Go to</Button>}
+        </HeaderLine>
       )}
+      <HeaderLine wrap align="center" gap="sm" justify={desktop ? 'start' : 'end'}>
+        <QuickActions node={node} />
+      </HeaderLine>
       <Section title="Balances">
         <Widget name="balances"><BalanceGroups nodeId={node.id} /></Widget>
       </Section>

@@ -1,6 +1,7 @@
 import { useContext, type ReactNode, type Ref } from 'react';
 import { createPortal } from 'react-dom';
 import { styled } from '@jfrader/ui';
+import { visuallyHidden } from './visually-hidden';
 import { PageHeaderActionsContext } from './page-header-context';
 
 export const HeaderRow = styled.div(({ theme }) => ({
@@ -9,6 +10,11 @@ export const HeaderRow = styled.div(({ theme }) => ({
   alignItems: 'center',
   gap: theme.space[2],
   minInlineSize: 0,
+  '&[data-redundant]': {
+    position: 'relative',
+    '& > :is(h1, h2)': visuallyHidden,
+    '& > div': { gridColumn: 2 },
+  },
 }));
 
 export const HeaderControls = styled.div(({ theme }) => ({
@@ -34,15 +40,16 @@ const Title = styled.h2(({ theme }) => ({
 
 interface PageHeaderProps {
   title: string;
+  redundant?: boolean;
   actions?: ReactNode;
   actionsRef?: Ref<HTMLDivElement>;
   /** 1 on screens outside a node, which have no node heading above them. */
   level?: 1 | 2;
 }
 
-export function PageHeader({ title, actions, actionsRef, level = 2 }: PageHeaderProps) {
+export function PageHeader({ title, redundant, actions, actionsRef, level = 2 }: PageHeaderProps) {
   return (
-    <HeaderRow>
+    <HeaderRow data-redundant={redundant || undefined}>
       <Title as={level === 1 ? 'h1' : 'h2'}>{title}</Title>
       <HeaderControls ref={actionsRef}>{actions}</HeaderControls>
     </HeaderRow>
