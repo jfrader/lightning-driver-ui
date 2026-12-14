@@ -1,11 +1,9 @@
-import type { ReactNode } from 'react';
 import { styled } from '@jfrader/ui';
 import { Mono } from '../../components/text';
 import { CopyAction } from '../../components/CopyValue';
 import { Disclosure } from '../../components/Disclosure';
 import type { Invoice } from '../../api/types';
 import { DetailList, type DetailItem } from '../../components/DetailList';
-import { Section } from '../../components/Section';
 import { LiveUtcTime, UtcTime } from '../../components/UtcTime';
 import { useDeadlineNow } from '../../lib/use-now';
 import { Amount } from '../display/Amount';
@@ -21,21 +19,8 @@ const Note = styled.p(({ theme }) => ({ margin: 0, fontSize: theme.textSize.sm, 
 
 const FullText = styled.span({ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' });
 
-interface InvoiceInspectorProps {
-  /** The selected invoice, or `null` when its hash is not on the loaded page. */
-  invoice: Invoice | null;
-  close: ReactNode;
-}
-
 /** One invoice: amounts side by side (never combined), times, full description and the exact invoice text. */
-export function InvoiceInspector({ invoice, close }: InvoiceInspectorProps) {
-  if (!invoice) {
-    return (
-      <Section title="Invoice" action={close}>
-        <Note>This invoice is not on the loaded page.</Note>
-      </Section>
-    );
-  }
+export default function InvoiceInspector({ invoice }: { invoice: Invoice }) {
   const facts: (DetailItem | false)[] = [
     { label: 'State', value: <StateWord state={INVOICE_STATE[invoice.state]} /> },
     { label: 'Amount', numeric: true, value: <Amount value={invoice.amount_msat} unit="msat" /> },
@@ -63,15 +48,13 @@ export function InvoiceInspector({ invoice, close }: InvoiceInspectorProps) {
     />
   );
   return (
-    <Section title="Invoice" action={close}>
-      <Stack>
-        <DetailList items={facts.filter((item): item is DetailItem => item !== false)} />
-        <InvoiceCopy invoice={invoice} />
-        <Disclosure value="technical" label="Technical details">
-          {technical}
-        </Disclosure>
-      </Stack>
-    </Section>
+    <Stack>
+      <DetailList items={facts.filter((item): item is DetailItem => item !== false)} />
+      <InvoiceCopy invoice={invoice} />
+      <Disclosure value="technical" label="Technical details">
+        {technical}
+      </Disclosure>
+    </Stack>
   );
 }
 

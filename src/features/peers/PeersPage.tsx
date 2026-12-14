@@ -1,20 +1,14 @@
-import { useCallback, useMemo, type ReactNode } from 'react';
-import { Flex } from '@jfrader/ui';
-import { Mono, Muted } from '../../components/text';
+import { lazy } from 'react';
+import { Mono } from '../../components/text';
 import { useQuery } from '@tanstack/react-query';
 import { getRouteApi } from '@tanstack/react-router';
 import { peersQueryOptions } from '../../api/node-queries';
 import type { Peer } from '../../api/types';
 import { ButtonLink } from '../../components/ButtonLink';
-import { InspectorLayout } from '../../components/InspectorLayout';
+import { RecordLink, RecordList, type RecordColumns } from '../../components/RecordList';
+import { recordTitle } from '../../components/record-title';
 import { PageHeaderActions } from '../../components/PageHeader';
 import { usePageQueryPending } from '../../components/page-pending-context';
-import { PagedList } from '../../components/PagedList';
-import type { ResourceColumn } from '../../components/ResourceList';
-import { RowBody, RowLine } from '../../components/RowLayout';
-import { ROW_PRIMARY_LINK } from '../../components/row-link';
-import { TextLink } from '../../components/TextLink';
-import { VisuallyHidden } from '../../components/VisuallyHidden';
 import { ShortIdentifier } from '../display/Identifier';
 import { NotReported } from '../display/NotReported';
 import { StateWord } from '../display/StateWord';
@@ -22,12 +16,10 @@ import { CapabilityAction } from '../nodes/CapabilityAction';
 import { useCurrentNode } from '../nodes/use-current-node';
 import { useControlSize } from '../shell/use-shell-layout';
 import { connectionLabel, directionLabel } from './labels';
-import { PeerInspector } from './PeerInspector';
 import { BitcoinPeersPage } from '../bitcoin/BitcoinPeersPage';
 
 const route = getRouteApi('/_authed/nodes/$nodeId/_configured/peers');
-
-type Open = (peer: Peer, label: ReactNode) => ReactNode;
+const PeerInspector = lazy(() => import('./PeerInspector'));
 const getRowId = (peer: Peer) => peer.pubkey;
 
 function PeerAddress({ peer }: { peer: Peer }) {
@@ -38,30 +30,21 @@ function PeerDirection({ peer }: { peer: Peer }) {
   return <>{directionLabel(peer.inbound) ?? <NotReported />}</>;
 }
 
-function columns(open: Open): ResourceColumn<Peer>[] {
-  return [
-    { id: 'peer', header: 'Peer', cell: (peer) => open(peer, <ShortIdentifier value={peer.pubkey} />) },
-    { id: 'connection', header: 'Connection', cell: (peer) => <StateWord state={connectionLabel(peer.connected)} /> },
-    { id: 'address', header: 'Address', cell: (peer) => <PeerAddress peer={peer} /> },
+const fields: RecordColumns<Peer> = {
+  identity: {
+    id: 'peer', header: 'Peer',
+    cell: peer => (
+      <RecordLink from="/nodes/$nodeId/peers" record="peer" id={peer.pubkey}>
+        <ShortIdentifier value={peer.pubkey} />
+      </RecordLink>
+    ),
+  },
+  state: { id: 'connection', header: 'Connection', cell: (peer) => <StateWord state={connectionLabel(peer.connected)} /> },
+  primary: { id: 'address', header: 'Address', cell: (peer) => <PeerAddress peer={peer} /> },
+  secondary: [
     { id: 'direction', header: 'Direction', cell: (peer) => <PeerDirection peer={peer} /> },
-  ];
-}
-
-/** Phone row: key and connection, address, direction. */
-function PeerRow({ peer, open }: { peer: Peer; open: Open }) {
-  return (
-    <RowBody>
-      <RowLine>
-        {open(peer, <ShortIdentifier value={peer.pubkey} />)}
-        <StateWord state={connectionLabel(peer.connected)} />
-      </RowLine>
-      <PeerAddress peer={peer} />
-      <Muted size="xs">
-        <PeerDirection peer={peer} />
-      </Muted>
-    </RowBody>
-  );
-}
+  ],
+};
 
 export function PeersPage() {
   const node = useCurrentNode();
@@ -77,69 +60,30 @@ function LightningPeersPage() {
   const peers = useQuery(peersQueryOptions(node.id, { cursor: search.cursor }));
   usePageQueryPending(peers, node.id);
 
-  const open: Open = useCallback((peer, label) => (
-    <TextLink
-      from="/nodes/$nodeId/peers"
-      search={(previous) => ({ ...previous, selected: peer.pubkey })}
-      {...ROW_PRIMARY_LINK}
-      resetScroll={false}
-    >
-      {label}
-      <VisuallyHidden>{` (Open peer ${peer.pubkey.slice(0, 8)})`}</VisuallyHidden>
-    </TextLink>
-  ), []);
-  const peerColumns = useMemo(() => columns(open), [open]);
-  const renderRow = useCallback((peer: Peer) => <PeerRow peer={peer} open={open} />, [open]);
-  const selected = search.selected ? (peers.data?.items.find((peer) => peer.pubkey === search.selected) ?? null) : undefined;
-
-  const list = (
-    <PagedList
+  return (
+    <RecordList<Peer>
+      header={
+        <PageHeaderActions>
+          <CapabilityAction node={node} capability="connect_peer">
+            <ButtonLink to="/nodes/$nodeId/peers/new" params={{ nodeId: node.id }} search={search} size={size} tone="accent" variant="solid">
+              Connect peer
+            </ButtonLink>
+          </CapabilityAction>
+        </PageHeaderActions>
+      }
       identity={`${node.id}/peers`}
       caption="Peers"
       query={peers}
-      columns={peerColumns}
+      fields={fields}
       getRowId={getRowId}
-      renderRow={renderRow}
       emptyTitle="No peers on this node."
       cursor={search.cursor}
       onCursor={(cursor) => void navigate({ search: { cursor } })}
+      record="peer"
+      selected={search.selected}
+      onDismiss={() => void navigate({ search: previous => ({ ...previous, selected: undefined }), resetScroll: false })}
+      title={peer => recordTitle('Peer', peer.pubkey)}
+      detail={peer => <PeerInspector peer={peer} node={node} />}
     />
-  );
-
-  return (
-    <Flex direction="column" gap="md">
-      <InspectorLayout
-        header={
-          <PageHeaderActions>
-            <CapabilityAction node={node} capability="connect_peer">
-              <ButtonLink to="/nodes/$nodeId/peers/new" params={{ nodeId: node.id }} search={search} size={size} tone="accent" variant="solid">
-                Connect peer
-              </ButtonLink>
-            </CapabilityAction>
-          </PageHeaderActions>
-        }
-        list={list}
-        inspectorLabel="Selected peer"
-        inspector={
-          selected === undefined || peers.isPending ? null : (
-            <PeerInspector
-              peer={selected}
-              node={node}
-              close={
-                <ButtonLink
-                  variant="ghost"
-                  size={size}
-                  from="/nodes/$nodeId/peers"
-                  search={(previous) => ({ ...previous, selected: undefined })}
-                  resetScroll={false}
-                >
-                  Hide
-                </ButtonLink>
-              }
-            />
-          )
-        }
-      />
-    </Flex>
   );
 }

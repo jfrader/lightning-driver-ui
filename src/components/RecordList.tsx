@@ -3,6 +3,7 @@ import { styled } from '@jfrader/ui';
 import { TABLE_QUERY, TAB_BAR_HEIGHT } from '../config';
 import { Widget } from '../features/overview/Widget';
 import { useControlSize } from '../features/shell/use-shell-layout';
+import { useMediaQuery } from '../lib/use-media-query';
 import { Button } from './Button';
 import { ErrorNotice } from './ErrorNotice';
 import { InspectorLayout } from './InspectorLayout';
@@ -10,7 +11,10 @@ import { PagedList } from './PagedList';
 import { LocalPending } from './PendingRegion';
 import type { ResourceColumn } from './ResourceList';
 import { RowBody, RowLine } from './RowLayout';
+import { ROW_PRIMARY_LINK } from './row-link';
 import { Section } from './Section';
+import { TextLink } from './TextLink';
+import { VisuallyHidden } from './VisuallyHidden';
 
 const Records = styled.div(({ theme }) => ({
   minInlineSize: 0,
@@ -22,6 +26,7 @@ const Records = styled.div(({ theme }) => ({
     '@media (forced-colors: active)': { borderInlineStart: 'solid Highlight' },
   },
   [`@media not all and ${TABLE_QUERY}`]: {
+    '& li [data-row-primary]': { whiteSpace: 'normal', maxInlineSize: '100%' },
     '& aside': {
       blockSize: '55dvh',
       overflowY: 'auto',
@@ -34,16 +39,41 @@ const Records = styled.div(({ theme }) => ({
   },
 }));
 
+interface RecordLinkProps {
+  from: `/nodes/$nodeId/${'invoices' | 'payments' | 'onchain' | 'peers' | 'channels'}`;
+  record: string;
+  id: string;
+  children: ReactNode;
+}
+
+export function RecordLink({ from, record, id, children }: RecordLinkProps) {
+  return (
+    <TextLink
+      from={from}
+      search={previous => ({ ...previous, selected: id })}
+      {...ROW_PRIMARY_LINK}
+      resetScroll={false}
+    >
+      {children}
+      <VisuallyHidden>{` (Open ${record} ${id.slice(0, 8)})`}</VisuallyHidden>
+    </TextLink>
+  );
+}
+
 export interface RecordColumns<T> {
   identity: ResourceColumn<T>;
   state: ResourceColumn<T>;
   primary: ResourceColumn<T>;
   secondary?: ResourceColumn<T>[];
+  /** Preserve the phone sort menu's keyboard order independently of desktop column positions. */
+  sortOrder?: readonly string[];
 }
 
-function rowLayout<T>({ identity, state, primary, secondary = [] }: RecordColumns<T>) {
+function rowLayout<T>({ identity, state, primary, secondary = [], sortOrder }: RecordColumns<T>, table: boolean) {
+  const columns = [identity, state, primary, ...secondary];
+  if (!table && sortOrder) columns.sort((a, b) => sortOrder.indexOf(a.id) - sortOrder.indexOf(b.id));
   return {
-    columns: [identity, state, primary, ...secondary],
+    columns,
     renderRow: (item: T) => (
       <RowBody gap="md">
         <RowLine align="center">{identity.cell(item)}{state.cell(item)}</RowLine>
@@ -63,6 +93,7 @@ interface RecordListProps<T> extends Snapshot<T> {
   record: string;
   selected?: string;
   onDismiss: () => void;
+  dismissLink?: ReactNode;
   fields: RecordColumns<T>;
   detail: (row: T) => ReactNode;
   title: (row: T) => string;
@@ -80,10 +111,11 @@ function moveFocus(event: KeyboardEvent<HTMLDivElement>) {
 
 /** The link in the identity column owns navigation; the URL alone chooses the detail. */
 export function RecordList<T>({
-  header, toolbar, record, selected, onDismiss, fields, detail, title, ...list
+  header, toolbar, record, selected, onDismiss, dismissLink, fields, detail, title, ...list
 }: RecordListProps<T>) {
   const size = useControlSize();
-  const layout = useMemo(() => rowLayout(fields), [fields]);
+  const table = useMediaQuery(TABLE_QUERY);
+  const layout = useMemo(() => rowLayout(fields, table), [fields, table]);
   useEffect(() => {
     if (!selected) return;
     function escape(event: globalThis.KeyboardEvent) {
@@ -95,7 +127,7 @@ export function RecordList<T>({
   }, [selected, onDismiss]);
   const { query, getRowId } = list;
   const row = selected && query.data?.items.find(item => getRowId(item) === selected);
-  const close = <Button variant="ghost" size={size} onClick={onDismiss}>Hide</Button>;
+  const close = dismissLink ?? <Button variant="ghost" size={size} onClick={onDismiss}>Hide</Button>;
   const inspector = selected ? (
     <Section key={selected} title={row ? title(row) : `Selected ${record}`} action={close}>
       {query.isPending ? <LocalPending label={`Loading ${record}…`} /> : (

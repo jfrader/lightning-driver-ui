@@ -12,13 +12,15 @@ const Passed = styled.span(({ theme }) => ({ color: theme.color.warning }));
 /** Time and age on two lines: a dense cell otherwise breaks "in 59 minutes" mid-phrase. */
 const Stack = styled.span({ display: 'grid', justifyItems: 'start' });
 
-const Description = styled.span<{ lines: number }>(({ lines }) => ({
+const Description = styled.span({
+  whiteSpace: 'normal',
+  maxInlineSize: '18rem',
   display: '-webkit-box',
   WebkitBoxOrient: 'vertical',
-  WebkitLineClamp: lines,
+  WebkitLineClamp: 2,
   overflow: 'hidden',
   overflowWrap: 'anywhere',
-}));
+});
 
 /** Expiry per §1.4: remaining time for an open invoice, "Expiry passed" for an unpaid one past it. */
 export function InvoiceExpiryText({ invoice }: { invoice: Invoice }) {
@@ -48,11 +50,10 @@ export function InvoiceExpiryText({ invoice }: { invoice: Invoice }) {
   }
 }
 
-/** Description clipped to `lines` in lists; the full text is in the inspector. */
-export function InvoiceDescription({ invoice, lines = 1 }: { invoice: Invoice; lines?: number }) {
-  if (invoice.description === null) return <NotReported>No description</NotReported>;
+export function InvoiceDescription({ invoice }: { invoice: Invoice }) {
+  if (!invoice.description?.trim()) return <>Invoice</>;
   return (
-    <Description lines={lines} title={invoice.description}>
+    <Description title={invoice.description}>
       {invoice.description}
     </Description>
   );

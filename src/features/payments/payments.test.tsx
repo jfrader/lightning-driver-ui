@@ -2,6 +2,8 @@ import { Profiler } from 'react';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import { HttpResponse, http } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
+import type { Payment } from '../../api/types';
+import type { ResourceColumn } from '../../components/ResourceList';
 import { setWideLayout } from '../../test/environment';
 import { fixture } from '../../test/fixtures';
 import { withinSection } from '../../test/queries';
@@ -12,20 +14,30 @@ const commits = vi.hoisted(() => new Map<string, number>());
 const comparisons = vi.hoisted(() => vi.fn());
 vi.mock('./payment-columns', async (importOriginal) => {
   const original = await importOriginal<typeof import('./payment-columns')>();
+  const profile = (column: ResourceColumn<Payment>) => ({
+    ...column,
+    compare: column.compare && ((a: Payment, b: Payment) => {
+      comparisons();
+      return column.compare!(a, b);
+    }),
+    cell: (payment: Payment) => (
+      <Profiler id={column.id} onRender={(id) => commits.set(id, (commits.get(id) ?? 0) + 1)}>
+        {column.cell(payment)}
+      </Profiler>
+    ),
+  });
   return {
     ...original,
-    paymentColumns: (...args: Parameters<typeof original.paymentColumns>) => original.paymentColumns(...args).map((column) => ({
-      ...column,
-      compare: column.compare && ((a: Parameters<typeof column.cell>[0], b: Parameters<typeof column.cell>[0]) => {
-        comparisons();
-        return column.compare!(a, b);
-      }),
-      cell: (payment: Parameters<typeof column.cell>[0]) => (
-        <Profiler id={column.id} onRender={(id) => commits.set(id, (commits.get(id) ?? 0) + 1)}>
-          {column.cell(payment)}
-        </Profiler>
-      ),
-    })),
+    paymentColumns: (...args: Parameters<typeof original.paymentColumns>) => {
+      const fields = original.paymentColumns(...args);
+      return {
+        ...fields,
+        identity: profile(fields.identity),
+        state: profile(fields.state),
+        primary: profile(fields.primary),
+        secondary: fields.secondary?.map(profile),
+      };
+    },
   };
 });
 
@@ -128,8 +140,8 @@ describe('payments list', () => {
 
   it('opens the selected payment in the inspector with full identifiers', async () => {
     renderApp(`/nodes/lnd-lab/payments?selected=${PAYMENT.payment_hash}`);
-    const inspector = await withinSection('Payment');
-    expect(inspector.getByText('Payment hash').nextElementSibling).toHaveTextContent(PAYMENT.payment_hash);
+    const inspector = await withinSection(`Payment ${PAYMENT.payment_hash.slice(0, 8)}…${PAYMENT.payment_hash.slice(-6)}`);
+    expect((await inspector.findByText('Payment hash')).nextElementSibling).toHaveTextContent(PAYMENT.payment_hash);
     expect(inspector.getByText('Destination').nextElementSibling).toHaveTextContent(PAYMENT.destination ?? '');
     expect(inspector.getByText('Node state').nextElementSibling).toHaveTextContent('SUCCEEDED');
     expect(inspector.getByRole('button', { name: 'Copy payment hash' })).toBeInTheDocument();
