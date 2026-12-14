@@ -1,5 +1,6 @@
 import { expect, test, type Locator } from '@playwright/test';
-import { fixture, installSyntheticApi } from './synthetic-api';
+import { fixture, installSyntheticApi, operation } from './synthetic-api';
+import { installNostrSigner } from './nostr-signer';
 import { doubleText } from './text-size';
 import { evaluateContrast, readContrastSamples } from './contrast';
 
@@ -87,6 +88,49 @@ test('node status and freshness remain distinct from the peer connection', async
   await expectStatus(rows, 'warning', 'Stale');
 });
 
+for (const theme of ['dark', 'light']) test(`primary actions use neutral fills, never amber, in ${theme}`, async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.addInitScript(theme => localStorage.setItem('lightning-driver.theme', theme), theme);
+  await installSyntheticApi(page);
+  const payment = operation('pay_invoice');
+  for (const [path, name, role = 'button'] of [
+    ['', 'Pay invoice'],
+    ['/payments', 'Pay invoice'],
+    ['/invoices', 'Create invoice'],
+    ['/onchain', 'Send on-chain'],
+    ['/peers', 'Connect peer', 'link'],
+    ['/onchain/send', 'Review send'],
+    [`/payments/review/${payment.id}`, 'Pay with passkey'],
+    [`/operations/${payment.id}`, 'Pay with passkey'],
+  ] as const) {
+    await page.goto(`/nodes/lnd-lab${path}`);
+    const action = page.getByRole(role, { name, exact: true });
+    await expectRole(action, 'text', 'backgroundColor');
+    if (!path) {
+      const trigger = page.getByRole('button', { name: 'Send and receive' });
+      await expectRole(trigger, 'text', 'backgroundColor');
+      await trigger.hover();
+      await expectRole(trigger, 'text-muted', 'backgroundColor');
+      await page.mouse.move(0, 0);
+      await action.evaluate(element => element.parentElement!.setAttribute('inert', ''));
+      await expectRole(page.getByRole('button', { name, exact: true, includeHidden: true }), 'surface-hover', 'backgroundColor');
+    }
+  }
+  await page.route('**/api/v1/auth/bootstrap', route => route.fulfill({
+    json: { ...fixture('bootstrap'), login_available: true, enrollment_available: true },
+  }));
+  await page.goto('/login');
+  await expectRole(page.getByRole('button', { name: 'Continue with passkey' }), 'text', 'backgroundColor');
+  await page.getByRole('button', { name: 'Enroll a sign-in method' }).click();
+  await expectRole(page.getByRole('button', { name: 'Create passkey' }), 'text', 'backgroundColor');
+  await installNostrSigner(page);
+  await page.route('**/api/v1/auth/bootstrap', route => route.fulfill({
+    json: { ...fixture('bootstrap'), login_available: true, passkey_login_available: false, nostr_login_available: true },
+  }));
+  await page.goto('/login');
+  await expectRole(page.getByRole('button', { name: 'Sign in with Nostr' }), 'text', 'backgroundColor');
+});
+
 for (const locale of ['en-US', 'de-DE']) test.describe(locale, () => {
   test.use({ locale });
   for (const theme of ['dark', 'light']) test(`semantic roles remain readable and distinguishable in ${theme}`, async ({ page }) => {
@@ -103,12 +147,15 @@ for (const locale of ['en-US', 'de-DE']) test.describe(locale, () => {
     const heading = page.getByRole('heading', { name: 'Payments', exact: true });
     await expect(heading).toBeVisible();
     const action = page.getByRole('button', { name: 'Pay invoice', exact: true });
-    // Target: strong neutral primary fill (docs/design/tokens-motion.md:106).
-    await expect(action).toBeVisible();
+    await expectRole(action, 'text', 'backgroundColor');
     await action.evaluate(element => element.setAttribute('data-contrast', 'rendered/primary-action'));
     const [label] = await action.evaluateAll(readContrastSamples);
     const [fill, ...surface] = label.backgrounds[0];
-    expect(evaluateContrast({ ...label, foreground: fill, backgrounds: [surface] }).ratio).toBeGreaterThan(1);
+    const navigation = page.getByRole('navigation').getByRole('link').first();
+    await expect(navigation).toBeVisible();
+    await navigation.evaluate(element => element.setAttribute('data-contrast', 'rendered/navigation'));
+    const [nav] = await navigation.evaluateAll(readContrastSamples);
+    expect(evaluateContrast({ ...label, foreground: fill, backgrounds: [surface, ...nav.backgrounds] }).ratio).toBeGreaterThanOrEqual(3);
     expect(evaluateContrast(label).ratio).toBeGreaterThanOrEqual(4.5);
     const rows = page.locator(':is(tr, li):has([data-row-primary])');
     const selected = rows.filter({ has: page.locator('[aria-current="page"]') });

@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
-import { Alert, Button, Flex, styled } from '@jfrader/ui';
+import { Alert, Flex, styled } from '@jfrader/ui';
 import type { NodeSummary, Operation, OperationKind } from '../../api/types';
 import { TABLE_MEDIA } from '../../config';
+import { Button } from '../../components/Button';
 import { wrappingControlText } from '../../components/control-styles';
 import { useDeadlineNow } from '../../lib/use-now';
 import { SignerError } from '../auth/SignerError';
@@ -10,7 +11,7 @@ import { confirmBlockReason } from './confirm-block';
 import { confirmLabel } from './labels';
 import { FormLink } from './review/kind-links';
 
-/** The destructive kinds' primary action is danger-toned; there is no accent on those reviews. */
+/** Destructive reviews keep the danger treatment. */
 const DESTRUCTIVE: ReadonlySet<OperationKind> = new Set(['close_channel', 'disconnect_peer']);
 import { UnansweredConfirmationError } from './unanswered';
 import { useConfirmOperation } from './use-confirm-operation';
