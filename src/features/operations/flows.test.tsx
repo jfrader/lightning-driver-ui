@@ -1,9 +1,11 @@
-import { screen, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import { HttpResponse, http } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
+import { nodeKeys } from '../../api/node-queries';
+import { fixture } from '../../test/fixtures';
 import { mockJournal, operation } from '../../test/operation-journal';
 import { renderApp } from '../../test/render-app';
-import { api, safeError, server } from '../../test/server';
+import { api, safeError, server, writableNode } from '../../test/server';
 
 vi.mock('@simplewebauthn/browser', async (importOriginal) =>
   (await import('../../test/webauthn-mock')).webauthnModule(importOriginal, {
@@ -11,6 +13,100 @@ vi.mock('@simplewebauthn/browser', async (importOriginal) =>
     startRegistration: vi.fn(),
   }),
 );
+
+describe('immutable non-payment reviews', () => {
+  it.each([
+    ['send_onchain', 'Send with passkey', { amount_sat: '20000' }, 'amount'],
+    ['create_invoice', 'Create invoice', { amount_msat: '5000000' }, 'amount'],
+    ['new_address', 'New address', { digest: 'f'.repeat(64) }, 'commitment'],
+    ['open_channel', 'Open channel with passkey', { policy_revision: 'new' }, 'policy'],
+    ['close_channel', 'Close channel with passkey', { fee: { ...fixture('close_channel_review').fee, fee_rate_sat_vbyte: '5' } }, 'fee'],
+    ['connect_peer', 'Connect', { peer_pubkey: '02' + 'a'.repeat(64) }, 'peer'],
+    ['disconnect_peer', 'Disconnect', { peer_pubkey: '02' + 'b'.repeat(64) }, 'peer'],
+  ] as const)('blocks a same-id %s replacement until a new review', async (kind, name, change, reason) => {
+    const created = operation(kind);
+    const calls = mockJournal({ created });
+    const { queryClient, user } = renderApp(`/nodes/${created.node_id}/operations/${created.id}`);
+    const key = nodeKeys.operation(created.node_id, created.id);
+    expect(await screen.findByRole('button', { name })).toBeEnabled();
+    act(() => {
+      queryClient.setQueryData(key, { ...created, review: { ...created.review, ...change } });
+    });
+    await screen.findByText('Start a new review');
+    expect(screen.getByText(new RegExp(`${reason} changed`, 'i'))).toBeVisible();
+    expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
+    if (kind === 'send_onchain') {
+      expect(screen.getByText('10,000 sat')).toBeVisible();
+      expect(screen.queryByText('20,000 sat')).not.toBeInTheDocument();
+    }
+    act(() => {
+      queryClient.setQueryData(key, created);
+      queryClient.setQueryData(nodeKeys.summary(created.node_id), { ...writableNode, label: 'Renamed node' });
+    });
+    await waitFor(() => expect(screen.getByText('From').nextElementSibling).toHaveTextContent('Renamed node'));
+    expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
+    if (kind === 'send_onchain') {
+      await user.click(screen.getByRole('button', { name: 'Start a new review' }));
+      expect(await screen.findByRole('button', { name: 'Review send' })).toBeInTheDocument();
+    }
+    expect(calls.authorizes).toEqual([]);
+    expect(calls.confirms).toEqual([]);
+  });
+
+  it('keeps confirmation on an equivalent review with new observation metadata', async () => {
+    const created = operation('send_onchain');
+    mockJournal({ created });
+    const { queryClient } = renderApp(`/nodes/${created.node_id}/operations/${created.id}`);
+    const name = 'Send with passkey';
+    await screen.findByRole('button', { name });
+    act(() => {
+      queryClient.setQueryData(nodeKeys.operation(created.node_id, created.id), {
+        ...structuredClone(created), updated_at: '2026-10-21T12:00:30Z',
+      });
+      queryClient.setQueryData(nodeKeys.summary(created.node_id), { ...writableNode, label: 'Renamed node' });
+    });
+    await waitFor(() => expect(screen.getByText('From').nextElementSibling).toHaveTextContent('Renamed node'));
+    expect(screen.getByRole('button', { name })).toBeEnabled();
+    expect(screen.queryByText('Start a new review')).not.toBeInTheDocument();
+  });
+
+  it('invalidates the send when its policy bounds change without a revision bump', async () => {
+    const created = operation('send_onchain');
+    mockJournal({ created });
+    const { queryClient } = renderApp(`/nodes/${created.node_id}/operations/${created.id}`);
+    const key = nodeKeys.detail(created.node_id, 'policy');
+    const policy = fixture('node_policy');
+    queryClient.setQueryData(key, policy);
+    await screen.findByRole('button', { name: 'Send with passkey' });
+    act(() => {
+      queryClient.setQueryData(key, { ...policy, send_onchain_sat: { ...policy.send_onchain_sat, max: '9000' } });
+    });
+    await screen.findByText('Start a new review');
+    expect(screen.queryByRole('button', { name: 'Send with passkey' })).not.toBeInTheDocument();
+  });
+
+  it.each(['request', 'policy', 'freshness', 'fee estimate freshness'])('blocks a changed %s for a send', async (field) => {
+    const created = operation('send_onchain');
+    mockJournal({ created });
+    const { queryClient } = renderApp(`/nodes/${created.node_id}/operations/${created.id}`);
+    await screen.findByRole('button', { name: 'Send with passkey' });
+    act(() => {
+      if (field === 'policy') {
+        queryClient.setQueryData(nodeKeys.detail(created.node_id, 'policy'), { ...fixture('node_policy'), revision: 'new' });
+      } else if (field === 'freshness') {
+        queryClient.setQueryData(nodeKeys.summary(created.node_id), { ...writableNode, status: { ...writableNode.status, stale: true } });
+      } else if (field === 'fee estimate freshness') {
+        queryClient.setQueryData(nodeKeys.detail(created.node_id, 'fee-estimates'), { ...fixture('fee_estimates'), stale: true });
+      } else {
+        queryClient.setQueryData(nodeKeys.operation(created.node_id, created.id), {
+          ...created, request: { ...created.request, params: { ...created.request.params, address: 'another-address' } },
+        });
+      }
+    });
+    await screen.findByText('Start a new review');
+    expect(screen.queryByRole('button', { name: 'Send with passkey' })).not.toBeInTheDocument();
+  });
+});
 
 describe('receive', () => {
   it('creates and confirms the invoice with one action, then shows copy and QR without review', async () => {
