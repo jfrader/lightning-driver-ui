@@ -20,7 +20,7 @@ const Records = styled.div(({ theme }) => ({
   minInlineSize: 0,
   '& [data-row-primary]': { color: theme.color.text, display: 'inline-flex', flexDirection: 'column' },
   '& li:has([data-row-primary])': { paddingInline: theme.space[3] },
-  '& [data-record-sheet]': {
+  '& [data-inspector="sheet"]': {
     position: 'fixed',
     insetInline: 0,
     insetBlockStart: 'var(--record-list)',

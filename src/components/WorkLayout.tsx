@@ -1,4 +1,5 @@
-import type { ReactNode, Ref } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
+import type { CSSObject } from '@emotion/react';
 import { styled } from '@jfrader/ui';
 import { ASIDE_MEDIA, ASIDE_WIDTH } from '../config';
 
@@ -33,19 +34,17 @@ interface WorkLayoutProps {
   /** Reading width for forms and reviews; lists use the full width. */
   mainWidth?: string;
   stacked?: boolean;
-  asideRef?: Ref<HTMLElement>;
-  asideTabIndex?: number;
-  phoneSheet?: boolean;
+  asideProps?: ComponentProps<'aside'> & { css: CSSObject };
   /** Align an external page header with a body that has an inspector. */
   reserveAside?: boolean;
 }
 
 /** Task column plus supporting context: beside it from 80rem, after it below that. */
-export function WorkLayout({ main, aside, asideLabel, mainWidth = '1fr', stacked = false, asideRef, asideTabIndex, phoneSheet, reserveAside = false }: WorkLayoutProps) {
+export function WorkLayout({ main, aside, asideLabel, mainWidth = '1fr', stacked = false, asideProps, reserveAside = false }: WorkLayoutProps) {
   return (
-    <Grid measure={mainWidth} stacked={stacked || (aside == null && !reserveAside)}>
+    <Grid measure={mainWidth} stacked={stacked || asideProps?.inert || (aside == null && !reserveAside)}>
       <Column measure={mainWidth}>{main}</Column>
-      {aside != null && <Aside ref={asideRef} tabIndex={asideTabIndex} stacked={stacked} aria-label={asideLabel} data-record-sheet={phoneSheet || undefined}>{aside}</Aside>}
+      {aside != null && <Aside stacked={stacked} aria-label={asideLabel} {...asideProps}>{aside}</Aside>}
     </Grid>
   );
 }
