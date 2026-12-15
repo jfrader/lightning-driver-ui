@@ -9,17 +9,17 @@ export interface Trend {
   revision: string | null;
   points: Sample[];
   rolled: boolean;
-  since?: number;
+  latest: number;
 }
 
 export function observe(previous: Trend | undefined, revision: string | null, at: string | null, value: string | null): Trend {
   const trend: Trend = previous?.revision === revision ? previous : {
-    revision, points: [], rolled: false, since: previous?.points.at(-1)?.at,
+    revision, points: [], rolled: false, latest: previous?.latest ?? -Infinity,
   };
   const time = Date.parse(at ?? '');
-  if (!revision || !Number.isFinite(time) || value === null || time <= (trend.points.at(-1)?.at ?? trend.since ?? -Infinity)) return trend;
+  if (!revision || !Number.isFinite(time) || value === null || time <= trend.latest) return trend;
   const points = [...trend.points, { at: time, value }];
-  return { revision, points: points.slice(-TREND_LIMIT), rolled: trend.rolled || points.length > TREND_LIMIT };
+  return { revision, latest: time, points: points.slice(-TREND_LIMIT), rolled: trend.rolled || points.length > TREND_LIMIT };
 }
 
 const MAX_INTERVAL = NODE_REFRESH_MS * 1.5;

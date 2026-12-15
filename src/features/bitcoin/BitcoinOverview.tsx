@@ -1,6 +1,7 @@
 import { Alert, Flex } from '@jfrader/ui';
 import { useQuery } from '@tanstack/react-query';
 import { bitcoinQueryOptions } from '../../api/monitoring';
+import { errorCode } from '../../api/errors';
 import { DetailList } from '../../components/DetailList';
 import { ErrorNotice } from '../../components/ErrorNotice';
 import { Freshness } from '../../components/Freshness';
@@ -18,6 +19,7 @@ import { NETWORK_LABEL, syncLabel } from '../nodes/labels';
 import { StateWord } from '../display/StateWord';
 import { useCurrentNode } from '../nodes/use-current-node';
 import { Sparkline } from '../overview/Sparkline';
+import { MempoolUnavailable } from '../overview/MempoolUnavailable';
 import { numberValue, unitValue } from '../display/quantity';
 import { surfacesFor } from '../shell/nav-model';
 import { useControlSize } from '../shell/use-shell-layout';
@@ -32,12 +34,18 @@ export function BitcoinOverview() {
   if (query.isPending) return <PagePending />;
   if (query.isError && !query.data)
     return (
-      <Section title="Needs attention">
-        <ErrorNotice error={query.error} onRetry={() => void query.refetch()} />
-      </Section>
+      <>
+        <Section title="Needs attention">
+          <ErrorNotice error={query.error} onRetry={() => void query.refetch()} />
+        </Section>
+        <MempoolUnavailable />
+      </>
     );
   const info = query.data;
+  const { mempool } = info;
   const mismatch = node.network !== info.network;
+  const unavailable = mismatch || errorCode(query.error) === 'unsupported' ||
+    mempool?.transactions == null || mempool.vsize == null || mempool.usage == null;
   const progress = new Intl.NumberFormat(DISPLAY_LOCALE, { style: 'percent', maximumFractionDigits: 2 }).format(
     Number(info.verification_progress_bp) / BASIS_POINTS_PER_UNIT,
   );
@@ -102,17 +110,19 @@ export function BitcoinOverview() {
               ]}
             />
           </Section>
-          <Section title="Mempool">
-            <Sparkline node={node} metric="Transactions" unit="transactions" value={info.mempool.transactions}
-              at={query.isError || info.stale ? null : info.observed_at} />
-            <DetailList
-              items={[
-                { label: 'Transactions', value: numberValue(info.mempool.transactions) },
-                { label: 'Virtual size', value: unitValue(info.mempool.vsize, 'byte') },
-                { label: 'Memory usage', value: unitValue(info.mempool.usage, 'byte') },
-              ]}
-            />
-          </Section>
+          {unavailable ? <MempoolUnavailable /> : (
+            <Section title="Mempool">
+              <DetailList
+                items={[
+                  { label: 'Transactions', value: numberValue(mempool.transactions) },
+                  { label: 'Virtual size', value: `${numberValue(mempool.vsize)} vB` },
+                  { label: 'Memory usage', value: unitValue(mempool.usage, 'byte') },
+                ]}
+              />
+              <Sparkline node={node} metric="Transactions" unit="transactions" value={mempool.transactions}
+                at={query.isError || info.stale ? null : info.observed_at} />
+            </Section>
+          )}
           <Section title="Storage">
             <DetailList
               items={[

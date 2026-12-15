@@ -1,10 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type PointerEvent } from 'react';
 import { skipToken, useQuery, useQueryClient } from '@tanstack/react-query';
 import { styled } from '@jfrader/ui';
 import type { NodeSummary } from '../../api/types';
-import { TOUCH_TARGET } from '../../config';
+import { DISPLAY_TIME_ZONE, TOUCH_TARGET } from '../../config';
 import { useChartColors } from '../appearance/appearance-context';
-import { formatDateTime } from '../../lib/time';
+import { formatDetailTime } from '../../lib/time';
 import { numberValue } from '../display/quantity';
 import { CHART_HEIGHT, CHART_WIDTH, observe, trendSegments, type Trend } from './trend';
 
@@ -12,7 +12,9 @@ const Plot = styled.svg(({ theme }) => ({
   display: 'block', width: '100%', height: theme.space[10], overflow: 'visible',
 }));
 const Scrubber = styled.input({ width: '100%', minBlockSize: TOUCH_TARGET, margin: 0 });
+const Caption = styled.div({ overflowWrap: 'anywhere' });
 const POINT_RADIUS = 2;
+const when = (time: number) => formatDetailTime(new Date(time).toISOString());
 
 export function Sparkline({ node, metric, at, value, unit, active = true }: {
   node: NodeSummary; metric: string; at: string | null; value: string | null; unit: string;
@@ -28,22 +30,27 @@ export function Sparkline({ node, metric, at, value, unit, active = true }: {
     client.setQueryData<Trend>(['trend', node.id, metric], old => observe(old, revision, at, value));
   }, [client, node.id, metric, revision, at, value]);
   const [selected, select] = useState<number>();
-  if (!active || !data || data.revision !== revision || !data.points.length || !value) return null;
+  if (!active) return null;
+  const source = `Node: ${node.id}`;
+  if (!data || data.revision !== revision || !data.points.length || value === null) return <Caption>{source}</Caption>;
   const points = data.points;
-  if (points.length === 1) return <>Since open · Collecting trend</>;
+  const title = `${source} · Since open`;
+  const start = when(points[0].at);
+  if (points.length === 1) return <Caption>{title} · Collecting trend · {start} {DISPLAY_TIME_ZONE}</Caption>;
   const last = points.length - 1;
   const index = points.findIndex(point => point.at === selected);
   const point = points[index < 0 ? last : index];
-  const when = (time: number) => formatDateTime(new Date(time).toISOString());
+  const reading = `${numberValue(point.value)} ${unit} · ${when(point.at)} ${DISPLAY_TIME_ZONE}`;
+  function inspect(event: PointerEvent<SVGSVGElement>) {
+    const box = event.currentTarget.getBoundingClientRect();
+    const time = points[0].at + (event.clientX - box.left) / box.width * (points[last].at - points[0].at);
+    select(points.reduce((a, b) => Math.abs(a.at - time) < Math.abs(b.at - time) ? a : b).at);
+  }
   return (
-    <div>
-      {data.rolled ? 'Retained window · since open' : 'Since open'} · {when(points[0].at)} – {when(points[last].at)}
+    <Caption>
+      {title} · {data.rolled && 'Retained window · '}{start} – {when(data.latest)} {DISPLAY_TIME_ZONE}
       <Plot aria-hidden="true" viewBox={`0 0 ${CHART_WIDTH} ${CHART_HEIGHT}`} preserveAspectRatio="none"
-        onPointerMove={event => {
-          const box = event.currentTarget.getBoundingClientRect();
-          const time = points[0].at + (event.clientX - box.left) / box.width * (points[last].at - points[0].at);
-          select(points.reduce((a, b) => Math.abs(a.at - time) < Math.abs(b.at - time) ? a : b).at);
-        }}>
+        onPointerDown={inspect} onPointerMove={inspect}>
         {trendSegments(points).map(segment => (
           <g key={segment[0].at}>
             <polyline points={segment.map(({ x, y }) => `${x},${y}`).join(' ')}
@@ -54,10 +61,11 @@ export function Sparkline({ node, metric, at, value, unit, active = true }: {
         ))}
       </Plot>
       <label>
-        {metric} · {numberValue(point.value)} {unit} · {when(point.at)}
+        {metric} · {reading}
         <Scrubber type="range" min={0} max={last} value={index < 0 ? last : index}
+          aria-label={`${metric} · ${title}`} aria-valuetext={reading}
           onChange={event => select(points[event.target.valueAsNumber].at)} />
       </label>
-    </div>
+    </Caption>
   );
 }
