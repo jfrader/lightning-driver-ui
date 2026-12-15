@@ -57,6 +57,7 @@ for (const path of ['/nodes/lnd-lab', `/nodes/lnd-lab/payments?selected=${PAYMEN
 async function focusPayment(page: Page) {
   const pay = page.getByRole('button', { name: 'Pay with passkey' });
   await expect(pay).toBeVisible();
+  await expect(page.getByRole('link', { name: 'View operations', exact: true })).toBeVisible();
   await pay.focus();
   await page.keyboard.press('Shift+Tab');
   await page.keyboard.press('Tab');
