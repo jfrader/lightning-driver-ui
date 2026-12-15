@@ -61,7 +61,7 @@ export function usePalette() {
     const target = returnFocus.current;
     returnFocus.current = null;
     if (target?.isConnected) requestAnimationFrame(() => {
-      if (!document.querySelector('dialog[open]')) target.focus();
+      if (document.activeElement === document.body && !document.querySelector('dialog[open]')) target.focus();
     });
   }, [open]);
 
