@@ -361,6 +361,7 @@ test.describe('phone targets', () => {
     await page.goto(REVIEW_PATH);
     const pay = page.getByRole('button', { name: 'Pay with passkey' });
     await expect(pay).toBeVisible();
+    await expect(page.getByRole('link', { name: 'View operations', exact: true })).toBeVisible();
     await pay.focus();
     await page.keyboard.press('Shift+Tab');
     await page.keyboard.press('Tab');
