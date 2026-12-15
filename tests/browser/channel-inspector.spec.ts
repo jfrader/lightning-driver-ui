@@ -1,10 +1,77 @@
 import { expect, test } from '@playwright/test';
+import { duration, easing } from '../../src/features/appearance/motion-tokens';
 import { scanAccessibility } from './accessibility';
 import { fixture, installSyntheticApi, syntheticChannels } from './synthetic-api';
 import { doubleText } from './text-size';
 
 const path = '/nodes/lnd-lab/channels';
 const selected = syntheticChannels()[2];
+
+test('inspector presence releases focus and layout before the exit finishes', async ({ page }) => {
+  await installSyntheticApi(page);
+  const phone = page.viewportSize()!.width === 390;
+  if (!phone) await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(path);
+  const row = page.getByRole('link', { name: /^Open channel 812x1x0/ });
+  const panel = page.locator('aside[aria-label="Selected channel"]');
+  const pause = await page.addStyleTag({ content: 'aside { animation-play-state: paused !important }' });
+  await row.click();
+  await expect(panel).toBeFocused();
+  const entrance = await panel.evaluate(element => {
+    const animation = element.getAnimations()[0];
+    const timing = animation.effect!.getTiming();
+    const start = getComputedStyle(element);
+    const offset = start.translate;
+    const opacity = start.opacity;
+    const width = element.getBoundingClientRect().width;
+    animation.finish();
+    return { duration: timing.duration, easing: start.animationTimingFunction, offset, opacity, width };
+  });
+  expect(entrance).toMatchObject({ duration: duration.slow, easing, opacity: '0' });
+  expect(entrance.offset).toMatch(phone ? /^0px [1-9]\d*px$/ : /^[1-9]\d*px$/);
+  await expect(panel.getByText('Spendable')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(row).toBeFocused();
+  await expect(panel).toHaveJSProperty('inert', true);
+  await expect(panel).toHaveCSS('position', 'fixed');
+  await expect(panel).toHaveCSS('animation-duration', `${duration.base / 1000}s`);
+  await expect(panel).toHaveCSS('animation-timing-function', easing);
+  await expect(panel).toHaveCSS('pointer-events', 'none');
+  expect((await panel.boundingBox())?.width).toBeCloseTo(entrance.width);
+  await panel.getByText('Hide', { exact: true }).evaluate(element => element.focus());
+  await expect(row).toBeFocused();
+  const bounds = await row.boundingBox();
+  await pause.evaluate(style => style.parentNode!.removeChild(style));
+  await expect(panel).toHaveCount(0);
+  expect(await row.boundingBox()).toEqual(bounds);
+});
+
+test('reduced motion drops a pending exit and opens and closes without animation events', async ({ page }) => {
+  await installSyntheticApi(page);
+  await page.goto(path);
+  const row = page.getByRole('link', { name: /^Open channel 812x1x0/ });
+  const panel = page.locator('aside[aria-label="Selected channel"]');
+  await page.addStyleTag({ content: 'aside[inert] { animation-play-state: paused !important }' });
+  await row.click();
+  await expect(panel).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(panel).toHaveJSProperty('inert', true);
+  await row.click();
+  await expect(panel).toBeFocused();
+  await expect(panel).toHaveJSProperty('inert', false);
+  expect(await panel.evaluate(element => element.style.position)).toBe('');
+  await page.keyboard.press('Escape');
+  await expect(panel).toHaveJSProperty('inert', true);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(panel).toHaveCount(0);
+  await row.click();
+  await expect(panel).toHaveCSS('animation-duration', '0s');
+  await expect(panel).toHaveCSS('translate', 'none');
+  await expect(panel).toHaveCSS('opacity', '1');
+  await page.keyboard.press('Escape');
+  await expect(row).toBeFocused();
+  await expect(panel).toHaveCount(0);
+});
 
 test('arrows move focus only, Enter inspects the row and Escape restores focus and scroll', async ({ page }) => {
   await installSyntheticApi(page);

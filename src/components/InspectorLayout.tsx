@@ -3,6 +3,7 @@ import { Flex } from '@jfrader/ui';
 import { TABLE_QUERY } from '../config';
 import { useMediaQuery } from '../lib/use-media-query';
 import { WorkLayout } from './WorkLayout';
+import { useInspectorMotion } from './inspector-motion';
 
 interface InspectorLayoutProps {
   header?: ReactNode;
@@ -19,7 +20,7 @@ export function InspectorLayout({ header, list, inspector, inspectorLabel, selec
   const table = useMediaQuery(TABLE_QUERY);
   const sheet = !!selected && !table;
   const main = useRef<HTMLDivElement>(null);
-  const aside = useRef<HTMLElement>(null);
+  const { aside, asideProps, content } = useInspectorMotion(inspector, sheet);
   const invoker = useRef<HTMLElement | null>(null);
   const pending = useRef(false);
   const wasOpen = useRef(inspector !== null);
@@ -94,11 +95,9 @@ export function InspectorLayout({ header, list, inspector, inspectorLabel, selec
           {list}
         </Flex>
       }
-      aside={inspector}
+      aside={content}
       asideLabel={inspectorLabel}
-      asideRef={aside}
-      asideTabIndex={-1}
-      phoneSheet={sheet}
+      asideProps={asideProps}
     />
   );
 }
