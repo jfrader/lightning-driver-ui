@@ -1,0 +1,33 @@
+import { expect, test } from '@playwright/test';
+import { expectNoHorizontalOverflow } from './support';
+import { fixture, installSyntheticApi } from './synthetic-api';
+import { doubleText } from './text-size';
+
+test('fleet exposes observation and check separately on hover and focus, with canonical destinations', async ({ page }) => {
+  await installSyntheticApi(page);
+  const snapshot = fixture('nodes_page');
+  const node = snapshot.items[0];
+  await page.route('**/api/v1/nodes', route => route.fulfill({ json: snapshot }));
+  await page.goto('/nodes/lnd-lab');
+  const fleet = page.getByRole('region', { name: 'Fleet health' });
+  const link = fleet.getByRole('link', { name: node.label });
+  await expect(link).toHaveAttribute('href', `/nodes/${node.id}`);
+  await expect(fleet).toContainText('Showing 1 of 1 loaded · More pages');
+  await expect(fleet).toContainText('Offline');
+  await expect(fleet).not.toContainText(/uptime|availability|since|%/i);
+  await expect(fleet.locator(`time[datetime="${node.status.observed_at}"]`)).toBeVisible();
+  const details = fleet.getByText(`${node.id} · Checked`);
+  await link.hover();
+  await expect(details.locator('time')).toHaveAttribute('datetime', node.status.checked_at);
+  await expect(details).toBeVisible();
+  await page.mouse.move(0, 0);
+  await expect(details).toBeHidden();
+  await doubleText(page);
+  await link.focus();
+  await expect(details).toBeVisible();
+  await expectNoHorizontalOverflow(page);
+  await page.keyboard.press('Tab');
+  await expect(fleet.getByRole('link', { name: 'View fleet' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/\/fleet$/);
+});
