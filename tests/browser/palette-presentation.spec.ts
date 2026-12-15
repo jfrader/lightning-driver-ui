@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { scanAccessibility } from './accessibility';
 import { contrastRatio, parseRgb } from './contrast';
 import { isPhone } from './support';
@@ -59,6 +59,25 @@ for (const theme of ['dark', 'light']) test(`palette separates focus, selection 
   const input = dialog.getByRole('combobox');
   await expect(input).toBeFocused();
   await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+  const options = dialog.getByRole('option', { disabled: false });
+  async function tabTo(key: 'Tab' | 'Shift+Tab', target: Locator) {
+    await page.keyboard.press(key);
+    await expect(target).toBeFocused();
+    await expect(target).toBeInViewport();
+    expect(await dialog.evaluate(el => {
+      const active = document.activeElement;
+      if (!document.hasFocus() || !el.contains(active) || !active?.matches(':focus-visible')) return false;
+      const style = getComputedStyle(active);
+      return style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) > 0 && style.outlineColor !== 'transparent';
+    })).toBe(true);
+  }
+  await expect(options.first()).toBeVisible();
+  await tabTo('Tab', options.first());
+  await tabTo('Tab', options.nth(1));
+  await tabTo('Shift+Tab', options.first());
+  await tabTo('Shift+Tab', input);
+  await tabTo('Shift+Tab', options.last());
+  await tabTo('Tab', input);
   const backdrop = await dialog.evaluate(el => {
     const style = getComputedStyle(el, '::backdrop');
     return { modal: el.matches(':modal'), color: style.backgroundColor };
@@ -74,6 +93,8 @@ for (const theme of ['dark', 'light']) test(`palette separates focus, selection 
     await expect(heading).toHaveCSS('text-transform', 'none');
   }
   await input.fill('invoices');
+  await tabTo('Tab', options.first());
+  await tabTo('Shift+Tab', input);
   await input.press('ArrowDown');
   const selected = dialog.getByRole('option', { selected: true });
   await expect(selected).toBeInViewport({ ratio: 1 });
@@ -93,6 +114,8 @@ for (const theme of ['dark', 'light']) test(`palette separates focus, selection 
   await checkAccessibility(page);
   await input.fill('zzzzzzzz');
   await expect(dialog.getByText('No matching destination')).toBeInViewport({ ratio: 1 });
+  await tabTo('Tab', input);
+  await tabTo('Shift+Tab', input);
   await expect(dialog.getByText('Enter', { exact: true })).toBeHidden();
   await checkAccessibility(page);
   await expect(page.locator('body')).not.toHaveAttribute('data-palette-motion');

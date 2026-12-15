@@ -29,9 +29,21 @@ const Hints = styled.div({
   },
 });
 
+function PaletteItem(props: ComponentProps<typeof CommandPalette.Item>) {
+  return <CommandPalette.Item {...props} tabIndex={props.disabled ? undefined : -1} />;
+}
+
 function PaletteContent({ children, ...props }: ComponentProps<typeof CommandPalette.Content>) {
   return (
-    <CommandPalette.Content {...props}>
+    <CommandPalette.Content {...props} onKeyDown={event => {
+      if (event.key !== 'Tab') return;
+      event.preventDefault();
+      const stops = Array.from(event.currentTarget.querySelectorAll<HTMLElement>(
+        'input, [role="option"][tabindex]:not([hidden])',
+      ));
+      const index = stops.findIndex(stop => stop === event.target);
+      stops.at(event.shiftKey ? index - 1 : (index + 1) % stops.length)?.focus();
+    }}>
       {children}
       <Hints aria-hidden="true">
         <Kbd>↑↓</Kbd> Navigate
@@ -147,7 +159,7 @@ export function NavPalette({ open, onOpenChange, recency }: NavPaletteProps) {
         selected.current = true;
         item.run();
       }}
-      slots={{ content: PaletteContent }}
+      slots={{ content: PaletteContent, item: PaletteItem }}
       slotProps={{
         content: { sx: { '& > div': { borderColor: theme.color.borderStrong, boxShadow: theme.shadow.overlay } } },
         input: {
@@ -167,7 +179,12 @@ export function NavPalette({ open, onOpenChange, recency }: NavPaletteProps) {
             fontWeight: theme.fontWeight.semibold,
           },
         } },
-        item: { sx: {
+        item: { className: 'app-focus', onKeyDown: event => {
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            event.currentTarget.click();
+          }
+        }, sx: {
           minBlockSize: desktop ? `calc(${theme.space[8]} + ${theme.space[1]})` : TOUCH_TARGET,
           paddingInline: theme.space[3],
           '&[aria-disabled="true"]': { opacity: 1, color: theme.color.textMuted },
@@ -175,7 +192,7 @@ export function NavPalette({ open, onOpenChange, recency }: NavPaletteProps) {
             backgroundColor: theme.color.accentSoft,
             boxShadow: `inset ${theme.space[1]} 0 ${theme.color.accent}`,
             fontWeight: theme.fontWeight.semibold,
-            '@media (forced-colors: none)': { outline: 'none' },
+            '@media (forced-colors: none)': { '&:not(:focus-visible)': { outline: 'none' } },
           },
         } },
         list: { key: resultOrderKey, sx: { maxBlockSize: 'min(60dvh, 520px)', scrollbarWidth: 'thin', paddingInline: theme.space[2] } },
