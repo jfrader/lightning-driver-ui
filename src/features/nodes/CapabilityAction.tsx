@@ -17,6 +17,7 @@ interface CapabilityActionProps {
   /** The enabled entry point, usually a ButtonLink. */
   children: ReactNode;
   showUnavailable?: boolean;
+  disabledReason?: string | null;
   /** The id of one visible reason the caller already renders for several blocked actions. */
   describedBy?: string;
 }
@@ -25,20 +26,21 @@ interface CapabilityActionProps {
  * A blocked entry stays visible, disabled, with
  * its reason as adjacent text (never a tooltip).
  */
-export function CapabilityAction({ node, capability, children, showUnavailable = false, describedBy }: CapabilityActionProps) {
+export function CapabilityAction({ node, capability, children, showUnavailable = false, describedBy, disabledReason }: CapabilityActionProps) {
   const localReasonId = useId();
   const reasonId = describedBy ?? localReasonId;
   const size = useControlSize();
   if (!showUnavailable && !surfacesFor(node).includes(ACTION_SURFACES[capability])) return null;
   const reason = capabilityBlock(node, capability);
-  if (reason === null) return children;
   if (!showUnavailable && reason === 'monitor_only') return null;
+  const message = reason === null ? disabledReason : capabilityReasonText(reason, node);
+  if (!message) return children;
   return (
     <Flex direction="column" gap="xs">
       <Button size={size} variant="outline" sx={wrappingControlText(size)} disabled aria-describedby={reasonId}>
         {CAPABILITY_LABEL[capability]}
       </Button>
-      {!describedBy && <Reason id={reasonId}>{capabilityReasonText(reason, node)}</Reason>}
+      {!describedBy && <Reason id={reasonId}>{message}</Reason>}
     </Flex>
   );
 }

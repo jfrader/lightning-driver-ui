@@ -7732,7 +7732,7 @@ function validate285(data, { instancePath = "", parentData, parentDataProperty, 
 }
 validate285.evaluated = { "props": true, "dynamicProps": false, "dynamicItems": false };
 var ChannelsPage = validate290;
-var schema87 = { "type": "object", "additionalProperties": false, "required": ["id", "peer_pubkey", "funding_outpoint", "short_channel_id", "state", "backend_state", "private", "capacity_sat", "local_msat", "remote_msat", "spendable_msat", "close_type"], "properties": { "id": { "type": "string", "minLength": 1, "maxLength": 200 }, "peer_pubkey": { "$ref": "#/components/schemas/Pubkey" }, "funding_outpoint": { "type": ["string", "null"], "pattern": "^[0-9a-f]{64}:[0-9]+$" }, "short_channel_id": { "type": ["string", "null"] }, "state": { "$ref": "#/components/schemas/ChannelState" }, "backend_state": { "type": "string", "maxLength": 120 }, "private": { "type": ["boolean", "null"] }, "capacity_sat": { "$ref": "#/components/schemas/NullableDecimal" }, "local_msat": { "$ref": "#/components/schemas/NullableDecimal" }, "remote_msat": { "$ref": "#/components/schemas/NullableDecimal" }, "spendable_msat": { "$ref": "#/components/schemas/NullableDecimal" }, "close_type": { "type": ["string", "null"], "enum": [null, "cooperative", "unilateral", "unknown"] } } };
+var schema87 = { "type": "object", "additionalProperties": false, "required": ["id", "peer_pubkey", "funding_outpoint", "short_channel_id", "state", "backend_state", "private", "capacity_sat", "local_msat", "remote_msat", "spendable_msat", "close_type"], "properties": { "id": { "type": "string", "minLength": 1, "maxLength": 200 }, "peer_pubkey": { "oneOf": [{ "$ref": "#/components/schemas/Pubkey" }, { "type": "null" }] }, "funding_outpoint": { "type": ["string", "null"], "pattern": "^[0-9a-f]{64}:[0-9]+$" }, "short_channel_id": { "type": ["string", "null"] }, "state": { "$ref": "#/components/schemas/ChannelState" }, "backend_state": { "type": "string", "maxLength": 120 }, "private": { "type": ["boolean", "null"] }, "capacity_sat": { "$ref": "#/components/schemas/NullableDecimal" }, "local_msat": { "$ref": "#/components/schemas/NullableDecimal" }, "remote_msat": { "$ref": "#/components/schemas/NullableDecimal" }, "spendable_msat": { "$ref": "#/components/schemas/NullableDecimal" }, "close_type": { "type": ["string", "null"], "enum": [null, "cooperative", "unilateral", "unknown"] } } };
 var schema88 = { "type": "string", "enum": ["opening", "active", "inactive", "closing", "closed", "unknown"] };
 function validate294(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
@@ -7808,10 +7808,60 @@ function validate292(data, { instancePath = "", parentData, parentDataProperty, 
           }
           if (valid0) {
             if (data.peer_pubkey !== void 0) {
+              let data1 = data.peer_pubkey;
               const _errs4 = errors;
-              if (!validate99(data.peer_pubkey, { instancePath: instancePath + "/peer_pubkey", parentData: data, parentDataProperty: "peer_pubkey", rootData, dynamicAnchors })) {
+              const _errs5 = errors;
+              let valid1 = false;
+              let passing0 = null;
+              const _errs6 = errors;
+              if (!validate99(data1, { instancePath: instancePath + "/peer_pubkey", parentData: data, parentDataProperty: "peer_pubkey", rootData, dynamicAnchors })) {
                 vErrors = vErrors === null ? validate99.errors : vErrors.concat(validate99.errors);
                 errors = vErrors.length;
+              }
+              var _valid0 = _errs6 === errors;
+              if (_valid0) {
+                valid1 = true;
+                passing0 = 0;
+              }
+              const _errs7 = errors;
+              if (data1 !== null) {
+                const err0 = { instancePath: instancePath + "/peer_pubkey", schemaPath: "#/properties/peer_pubkey/oneOf/1/type", keyword: "type", params: { type: "null" }, message: "must be null" };
+                if (vErrors === null) {
+                  vErrors = [err0];
+                } else {
+                  vErrors.push(err0);
+                }
+                errors++;
+              }
+              var _valid0 = _errs7 === errors;
+              if (_valid0 && valid1) {
+                valid1 = false;
+                passing0 = [passing0, 1];
+              } else {
+                if (_valid0) {
+                  valid1 = true;
+                  passing0 = 1;
+                }
+              }
+              if (!valid1) {
+                const err1 = { instancePath: instancePath + "/peer_pubkey", schemaPath: "#/properties/peer_pubkey/oneOf", keyword: "oneOf", params: { passingSchemas: passing0 }, message: "must match exactly one schema in oneOf" };
+                if (vErrors === null) {
+                  vErrors = [err1];
+                } else {
+                  vErrors.push(err1);
+                }
+                errors++;
+                validate292.errors = vErrors;
+                return false;
+              } else {
+                errors = _errs5;
+                if (vErrors !== null) {
+                  if (_errs5) {
+                    vErrors.length = _errs5;
+                  } else {
+                    vErrors = null;
+                  }
+                }
               }
               var valid0 = _errs4 === errors;
             } else {
@@ -7820,12 +7870,12 @@ function validate292(data, { instancePath = "", parentData, parentDataProperty, 
             if (valid0) {
               if (data.funding_outpoint !== void 0) {
                 let data2 = data.funding_outpoint;
-                const _errs5 = errors;
+                const _errs9 = errors;
                 if (typeof data2 !== "string" && data2 !== null) {
                   validate292.errors = [{ instancePath: instancePath + "/funding_outpoint", schemaPath: "#/properties/funding_outpoint/type", keyword: "type", params: { type: schema87.properties.funding_outpoint.type }, message: "must be string,null" }];
                   return false;
                 }
-                if (errors === _errs5) {
+                if (errors === _errs9) {
                   if (typeof data2 === "string") {
                     if (!pattern11.test(data2)) {
                       validate292.errors = [{ instancePath: instancePath + "/funding_outpoint", schemaPath: "#/properties/funding_outpoint/pattern", keyword: "pattern", params: { pattern: "^[0-9a-f]{64}:[0-9]+$" }, message: 'must match pattern "^[0-9a-f]{64}:[0-9]+$"' }];
@@ -7833,38 +7883,38 @@ function validate292(data, { instancePath = "", parentData, parentDataProperty, 
                     }
                   }
                 }
-                var valid0 = _errs5 === errors;
+                var valid0 = _errs9 === errors;
               } else {
                 var valid0 = true;
               }
               if (valid0) {
                 if (data.short_channel_id !== void 0) {
                   let data3 = data.short_channel_id;
-                  const _errs7 = errors;
+                  const _errs11 = errors;
                   if (typeof data3 !== "string" && data3 !== null) {
                     validate292.errors = [{ instancePath: instancePath + "/short_channel_id", schemaPath: "#/properties/short_channel_id/type", keyword: "type", params: { type: schema87.properties.short_channel_id.type }, message: "must be string,null" }];
                     return false;
                   }
-                  var valid0 = _errs7 === errors;
+                  var valid0 = _errs11 === errors;
                 } else {
                   var valid0 = true;
                 }
                 if (valid0) {
                   if (data.state !== void 0) {
-                    const _errs9 = errors;
+                    const _errs13 = errors;
                     if (!validate294(data.state, { instancePath: instancePath + "/state", parentData: data, parentDataProperty: "state", rootData, dynamicAnchors })) {
                       vErrors = vErrors === null ? validate294.errors : vErrors.concat(validate294.errors);
                       errors = vErrors.length;
                     }
-                    var valid0 = _errs9 === errors;
+                    var valid0 = _errs13 === errors;
                   } else {
                     var valid0 = true;
                   }
                   if (valid0) {
                     if (data.backend_state !== void 0) {
                       let data5 = data.backend_state;
-                      const _errs10 = errors;
-                      if (errors === _errs10) {
+                      const _errs14 = errors;
+                      if (errors === _errs14) {
                         if (typeof data5 === "string") {
                           if (func2(data5) > 120) {
                             validate292.errors = [{ instancePath: instancePath + "/backend_state", schemaPath: "#/properties/backend_state/maxLength", keyword: "maxLength", params: { limit: 120 }, message: "must NOT have more than 120 characters" }];
@@ -7875,70 +7925,70 @@ function validate292(data, { instancePath = "", parentData, parentDataProperty, 
                           return false;
                         }
                       }
-                      var valid0 = _errs10 === errors;
+                      var valid0 = _errs14 === errors;
                     } else {
                       var valid0 = true;
                     }
                     if (valid0) {
                       if (data.private !== void 0) {
                         let data6 = data.private;
-                        const _errs12 = errors;
+                        const _errs16 = errors;
                         if (typeof data6 !== "boolean" && data6 !== null) {
                           validate292.errors = [{ instancePath: instancePath + "/private", schemaPath: "#/properties/private/type", keyword: "type", params: { type: schema87.properties.private.type }, message: "must be boolean,null" }];
                           return false;
                         }
-                        var valid0 = _errs12 === errors;
+                        var valid0 = _errs16 === errors;
                       } else {
                         var valid0 = true;
                       }
                       if (valid0) {
                         if (data.capacity_sat !== void 0) {
-                          const _errs14 = errors;
+                          const _errs18 = errors;
                           if (!validate64(data.capacity_sat, { instancePath: instancePath + "/capacity_sat", parentData: data, parentDataProperty: "capacity_sat", rootData, dynamicAnchors })) {
                             vErrors = vErrors === null ? validate64.errors : vErrors.concat(validate64.errors);
                             errors = vErrors.length;
                           }
-                          var valid0 = _errs14 === errors;
+                          var valid0 = _errs18 === errors;
                         } else {
                           var valid0 = true;
                         }
                         if (valid0) {
                           if (data.local_msat !== void 0) {
-                            const _errs15 = errors;
+                            const _errs19 = errors;
                             if (!validate64(data.local_msat, { instancePath: instancePath + "/local_msat", parentData: data, parentDataProperty: "local_msat", rootData, dynamicAnchors })) {
                               vErrors = vErrors === null ? validate64.errors : vErrors.concat(validate64.errors);
                               errors = vErrors.length;
                             }
-                            var valid0 = _errs15 === errors;
+                            var valid0 = _errs19 === errors;
                           } else {
                             var valid0 = true;
                           }
                           if (valid0) {
                             if (data.remote_msat !== void 0) {
-                              const _errs16 = errors;
+                              const _errs20 = errors;
                               if (!validate64(data.remote_msat, { instancePath: instancePath + "/remote_msat", parentData: data, parentDataProperty: "remote_msat", rootData, dynamicAnchors })) {
                                 vErrors = vErrors === null ? validate64.errors : vErrors.concat(validate64.errors);
                                 errors = vErrors.length;
                               }
-                              var valid0 = _errs16 === errors;
+                              var valid0 = _errs20 === errors;
                             } else {
                               var valid0 = true;
                             }
                             if (valid0) {
                               if (data.spendable_msat !== void 0) {
-                                const _errs17 = errors;
+                                const _errs21 = errors;
                                 if (!validate64(data.spendable_msat, { instancePath: instancePath + "/spendable_msat", parentData: data, parentDataProperty: "spendable_msat", rootData, dynamicAnchors })) {
                                   vErrors = vErrors === null ? validate64.errors : vErrors.concat(validate64.errors);
                                   errors = vErrors.length;
                                 }
-                                var valid0 = _errs17 === errors;
+                                var valid0 = _errs21 === errors;
                               } else {
                                 var valid0 = true;
                               }
                               if (valid0) {
                                 if (data.close_type !== void 0) {
                                   let data11 = data.close_type;
-                                  const _errs18 = errors;
+                                  const _errs22 = errors;
                                   if (typeof data11 !== "string" && data11 !== null) {
                                     validate292.errors = [{ instancePath: instancePath + "/close_type", schemaPath: "#/properties/close_type/type", keyword: "type", params: { type: schema87.properties.close_type.type }, message: "must be string,null" }];
                                     return false;
@@ -7947,7 +7997,7 @@ function validate292(data, { instancePath = "", parentData, parentDataProperty, 
                                     validate292.errors = [{ instancePath: instancePath + "/close_type", schemaPath: "#/properties/close_type/enum", keyword: "enum", params: { allowedValues: schema87.properties.close_type.enum }, message: "must be equal to one of the allowed values" }];
                                     return false;
                                   }
-                                  var valid0 = _errs18 === errors;
+                                  var valid0 = _errs22 === errors;
                                 } else {
                                   var valid0 = true;
                                 }

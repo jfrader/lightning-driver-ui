@@ -5,13 +5,13 @@ import { ButtonLink } from '../../components/ButtonLink';
 import { DetailList, type DetailItem } from '../../components/DetailList';
 import { Disclosure } from '../../components/Disclosure';
 import { Amount, MsatAmount } from '../display/Amount';
-import { Identifier, ShortIdentifier } from '../display/Identifier';
+import { Identifier } from '../display/Identifier';
 import { NotReported } from '../display/NotReported';
 import { ShareSwatch } from '../display/ShareSwatch';
 import { CapabilityAction } from '../nodes/CapabilityAction';
 import { useControlSize } from '../shell/use-shell-layout';
-import { ChannelStateCell } from './ChannelCells';
-import { isClosable } from './is-closable';
+import { ChannelPeer, ChannelStateCell } from './ChannelCells';
+import { hasKnownPeer, isClosableState, UNKNOWN_PEER_REASON } from './is-closable';
 import { CLOSE_TYPE, channelName } from './labels';
 import { channelLiquidity, LIQUIDITY_PARTS, type ChannelLiquidity } from './liquidity';
 import { LiquidityBar } from './LiquidityBar';
@@ -68,7 +68,7 @@ export default function ChannelInspector({ channel, node }: ChannelInspectorProp
   const identity: DetailItem[] = [
     { label: 'Short channel ID', stacked: true, value: channel.short_channel_id ? <Identifier value={channel.short_channel_id} label="Short channel ID" grouped={false} /> : <NotReported /> },
     { label: 'Channel ID', stacked: true, value: <Identifier value={channel.id} label="Channel ID" grouped={false} /> },
-    { label: 'Peer', stacked: true, value: <Identifier value={channel.peer_pubkey} label="Peer" /> },
+    { label: 'Peer', stacked: true, value: <ChannelPeer channel={channel} full /> },
     {
       label: 'Funding outpoint',
       stacked: true,
@@ -79,7 +79,7 @@ export default function ChannelInspector({ channel, node }: ChannelInspectorProp
   return (
     <Stack>
       <Flex wrap gap="sm" align="center">
-        <ShortIdentifier value={channel.peer_pubkey} />
+        <ChannelPeer channel={channel} />
         <ChannelStateCell channel={channel} />
       </Flex>
       {liquidity ? <LiquidityBar name={name} liquidity={liquidity} size="detail" /> : <NotReported>Balances not reported</NotReported>}
@@ -87,8 +87,8 @@ export default function ChannelInspector({ channel, node }: ChannelInspectorProp
       <Disclosure value="technical" label="Technical details">
         <DetailList items={identity} />
       </Disclosure>
-      {isClosable(channel) && (
-        <CapabilityAction node={node} capability="close_channel">
+      {isClosableState(channel) && (
+        <CapabilityAction node={node} capability="close_channel" disabledReason={hasKnownPeer(channel) ? null : UNKNOWN_PEER_REASON}>
           <ButtonLink
             to="/nodes/$nodeId/channels/$channelId/close"
             params={{ nodeId: node.id, channelId: channel.id }}

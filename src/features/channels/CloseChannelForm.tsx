@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Alert } from '@jfrader/ui';
 import { Mono } from '../../components/text';
-import type { Channel, NodePolicy } from '../../api/types';
+import type { NodePolicy } from '../../api/types';
 import { DetailList } from '../../components/DetailList';
 import { Amount } from '../display/Amount';
 import { Identifier } from '../display/Identifier';
@@ -10,11 +10,12 @@ import { FeeRateField } from '../forms/FeeRateField';
 import { ActionForm } from '../forms/ActionForm';
 import { checkFeeRate } from '../forms/validation';
 import { useSubmitOperation } from '../operations/use-submit-operation';
+import type { ChannelWithPeer } from './is-closable';
 import { CHANNEL_STATE, channelName } from './labels';
 
 interface CloseChannelFormProps {
   nodeId: string;
-  channel: Channel;
+  channel: ChannelWithPeer;
   policy: NodePolicy;
 }
 

@@ -11,7 +11,7 @@ import { PAGE_LIMIT } from '../../config';
 import { FlowFrame } from '../forms/FlowFrame';
 import { ListLink } from '../operations/review/kind-links';
 import { CloseChannelForm } from './CloseChannelForm';
-import { isClosable } from './is-closable';
+import { hasKnownPeer, isClosableState, UNKNOWN_PEER_REASON } from './is-closable';
 import { CHANNEL_STATE } from './labels';
 
 const route = getRouteApi('/_authed/nodes/$nodeId/_configured/channels/$channelId/close');
@@ -51,7 +51,8 @@ function ChannelLookup({ policy }: { policy: NodePolicy }) {
   const channel = lookup.data;
   if (channel === 'incomplete') return <Alert tone="warning" title="The channel list is incomplete." />;
   if (!channel) return <Alert tone="info" title="This channel is not on this node's channel list." />;
-  if (!isClosable(channel)) return <Alert tone="info" title="Only an active or inactive channel can be closed." />;
+  if (!isClosableState(channel)) return <Alert tone="info" title="Only an active or inactive channel can be closed." />;
+  if (!hasKnownPeer(channel)) return <Alert tone="info" title={UNKNOWN_PEER_REASON} />;
   return <CloseChannelForm nodeId={nodeId} channel={channel} policy={policy} />;
 }
 
