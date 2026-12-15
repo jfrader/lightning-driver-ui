@@ -320,7 +320,7 @@ async function recordViewTransitions(page: Page) {
 async function changeScreen(page: Page) {
   const nav = isPhone(page) ? 'Sections' : 'Node sections';
   await page.getByRole('navigation', { name: nav }).getByRole('link', { name: 'Channels' }).click();
-  await expect(page).toHaveURL(/\/channels$/);
+  await expect(page).toHaveURL(/\/channels(?:\?state=active)?$/);
 }
 
 for (const reducedMotion of ['reduce', 'no-preference'] as const) {

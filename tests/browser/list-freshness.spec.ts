@@ -14,7 +14,8 @@ for (const scope of [
     let release!: () => void;
     const gate = new Promise<void>(resolve => { release = resolve; });
     await page.route(`**/api/v1/nodes/lnd-lab/${scope.resource}?*`, async route => {
-      if (!new URL(route.request().url()).searchParams.has(scope.field)) return route.fallback();
+      const filter = new URL(route.request().url()).searchParams.get(scope.field);
+      if (filter === (scope.resource === 'channels' ? 'active' : null)) return route.fallback();
       await gate;
       return route.fulfill({ json: { ...fixture(scope.fixture), node_id: 'lnd-lab', items: [], next_cursor: null } });
     });
@@ -205,7 +206,7 @@ test('navigation away from a pending list stays available and a late snapshot ca
   await expect(page.locator('[data-retained="true"]')).toHaveCount(1);
   const nav = page.viewportSize()!.width < 768 ? 'Sections' : 'Node sections';
   await page.getByRole('navigation', { name: nav }).getByRole('link', { name: 'Channels', exact: true }).click();
-  await expect(page).toHaveURL(/\/channels$/);
+  await expect(page).toHaveURL(/\/channels(?:\?state=active)?$/);
   release();
   await expect(page.getByRole('heading', { name: 'Channels', exact: true })).toBeVisible();
   await expect(page.getByTestId('page-cursor')).toHaveCount(0);

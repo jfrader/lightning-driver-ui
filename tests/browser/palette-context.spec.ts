@@ -41,7 +41,8 @@ for (const entry of [
 
     const form = page.getByRole('dialog', { name: entry.action, exact: true });
     await expect(form).toBeVisible();
-    await expect(page).toHaveURL(`${path}/${entry.id}/${entry.route}?selected=${entry.id}`);
+    const filter = entry.record === 'channel' ? 'state=active&' : '';
+    await expect(page).toHaveURL(`${path}/${entry.id}/${entry.route}?${filter}selected=${entry.id}`);
     if (entry.record === 'channel') {
       const fee = form.getByLabel(/^Fee rate/);
       await fee.fill('2');
@@ -64,7 +65,8 @@ for (const entry of [
       await page.route('**/api/v1/nodes/lnd-lab/peers*', route => route.fulfill({ json: peers }));
     }
     for (const id of [entry.missing, entry.ineligible]) {
-      await page.goto(`${path}?selected=${id}`);
+      const filter = entry.record === 'channel' ? 'state=all&' : '';
+      await page.goto(`${path}?${filter}selected=${id}`);
       const inspector = page.getByRole('complementary', { name: `Selected ${entry.record}` });
       await expect(inspector).toContainText(id === entry.missing ? 'not on the loaded page' : entry.state);
       await page.keyboard.press('Control+k');
