@@ -3,7 +3,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { errorCode } from '../../api/errors';
 import { nodeKeys } from '../../api/node-queries';
 import { createOperation } from '../../api/operation-api';
-import type { CreateOperationRequest } from '../../api/types';
+import type { CreateOperationRequest, Operation } from '../../api/types';
 import { useAttempt, type Attempt } from '../../lib/use-attempt';
 import { useIntentKey } from './use-intent-key';
 import { useOperationSheet } from './sheet-context';
@@ -14,6 +14,11 @@ import { UnansweredConfirmationError } from './unanswered';
 interface Submission {
   request: CreateOperationRequest;
   attempt: Attempt;
+  defaultEstimatedAt?: string;
+}
+
+export function defaultRateKey({ node_id, id, review }: Operation) {
+  return [...nodeKeys.detail(node_id, 'normal-default'), id, review.digest] as const;
 }
 
 /**
@@ -32,8 +37,9 @@ export function useSubmitOperation(nodeId: string) {
 
   const mutation = useMutation({
     mutationFn: ({ request }: Submission) => createOperation(nodeId, request, keyFor(request)),
-    onSuccess: async (operation, { attempt }) => {
+    onSuccess: async (operation, { attempt, defaultEstimatedAt }) => {
       if (!attempt.isCurrent()) return;
+      if (defaultEstimatedAt) queryClient.setQueryData(defaultRateKey(operation), defaultEstimatedAt);
       queryClient.setQueryData(nodeKeys.operation(nodeId, operation.id), operation);
       void queryClient.invalidateQueries({ queryKey: nodeKeys.detail(nodeId, 'operations') });
       let unanswered = false;
@@ -54,7 +60,8 @@ export function useSubmitOperation(nodeId: string) {
   });
 
   return {
-    mutate: (request: CreateOperationRequest) => mutation.mutate({ request, attempt: startAttempt() }),
+    mutate: (request: CreateOperationRequest, defaultEstimatedAt?: string) =>
+      mutation.mutate({ request, attempt: startAttempt(), defaultEstimatedAt }),
     isPending: mutation.isPending,
     error: mutation.error,
   };

@@ -1,6 +1,8 @@
-import { screen, within } from '@testing-library/react';
+import { act, screen, within } from '@testing-library/react';
 import { HttpResponse, http } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
+import { nodeKeys } from '../../api/node-queries';
+import { formatDateTime } from '../../lib/time';
 import { fixture } from '../../test/fixtures';
 import { mockJournal, operation } from '../../test/operation-journal';
 import { renderApp } from '../../test/render-app';
@@ -130,6 +132,87 @@ describe('connect peer form', () => {
     await user.click(screen.getByRole('button', { name: 'Review connection' }));
     await screen.findByRole('heading', { name: 'Review connection' });
     expect(calls.creates[0]?.body).toEqual(operation('connect_peer').request);
+  });
+});
+
+describe('on-chain fee selection', () => {
+  const estimates = fixture('fee_estimates');
+  const normal = { ...estimates.normal, fee_rate_sat_vbyte: '7' };
+
+  async function openSend(overrides: Record<string, unknown>, rate = '2') {
+    server.use(http.get(api('/nodes/:nodeId/fee-estimates'), () => HttpResponse.json({ ...estimates, ...overrides })));
+    const request = fixture('send_onchain_request');
+    const review = fixture('send_onchain_review');
+    request.params.fee_rate_sat_vbyte = rate;
+    review.fee.fee_rate_sat_vbyte = rate;
+    const calls = mockJournal({ created: { ...operation('send_onchain'), request, review } });
+    const { user, queryClient } = renderApp('/nodes/lnd-lab/onchain/send');
+    await user.type(await screen.findByLabelText(/^Address/), 'SYNTHETIC_REGTEST_ADDRESS_NOT_SENDABLE');
+    await user.type(screen.getByLabelText(/^Amount \(sat\)/), '10000');
+    await screen.findByRole('button', { name: /^Priority/ });
+    return {
+      user, calls, queryClient, field: screen.getByLabelText(/^Fee rate/),
+      review: () => user.click(screen.getByRole('button', { name: 'Review send' })),
+    };
+  }
+
+  it.each([
+    ['missing', { normal: null }, 'Normal rate unavailable.'],
+    ['stale', { stale: true }, 'Normal estimate is stale.'],
+    ['above policy', { normal: { ...normal, fee_rate_sat_vbyte: '101' } }, 'Normal rate outside node limits.'],
+  ] as const)('requires an explicit rate when Normal is %s', async (state, overrides, reason) => {
+    const { calls, field, review, user } = await openSend(overrides);
+    expect(field).toBeRequired();
+    expect(field).toHaveAccessibleDescription(expect.stringContaining(`${reason} Choose or enter a rate.`));
+    if (state === 'stale') expect(screen.getByText('Stale')).toBeVisible();
+    if (state === 'above policy') expect(screen.getByRole('button', { name: /^Normal/ })).toBeDisabled();
+    await review();
+    expect(field).toBeInvalid();
+    expect(calls.creates).toEqual([]);
+    await user.type(field, '2');
+    await review();
+    await screen.findByRole('heading', { name: 'Review send' });
+    expect(calls.creates[0]?.body).toEqual(operation('send_onchain').request);
+    expect(screen.queryByText('Normal default')).not.toBeInTheDocument();
+  });
+
+  it.each([['blank', '7'], ['tier', '4'], ['custom', '9']])('uses the resolved rate for a %s selection', async (choice, rate) => {
+    const { user, calls, field, review } = await openSend({ normal }, rate);
+    expect(field).not.toBeRequired();
+    expect(field).toHaveAccessibleDescription(expect.stringContaining('Default: Normal 7 sat/vB.'));
+    if (choice === 'tier') await user.click(screen.getByRole('button', { name: /^Priority/ }));
+    if (choice === 'custom') {
+      await user.type(field, '101');
+      await review();
+      expect(screen.getByText('Enter a whole fee rate from 1 to 100 sat/vB.')).toBeVisible();
+      expect(calls.creates).toEqual([]);
+      await user.clear(field);
+      await user.type(field, '9');
+    }
+    await review();
+    await screen.findByRole('heading', { name: 'Review send' });
+    expect(calls.creates.map(call => call.body)).toEqual([{
+      kind: 'send_onchain',
+      params: {
+        address: 'SYNTHETIC_REGTEST_ADDRESS_NOT_SENDABLE', amount_sat: '10000',
+        fee_rate_sat_vbyte: rate,
+      },
+    }]);
+    if (choice !== 'blank') expect(screen.queryByText('Normal default')).not.toBeInTheDocument();
+  });
+
+  it('keeps the original default timestamp and marks a later stale observation in review', async () => {
+    const { queryClient, review } = await openSend({ observed_at: null });
+    const title = formatDateTime(estimates.normal.estimated_at);
+    expect(within(screen.getByRole('dialog')).getByText(/^Observed /)).toHaveAttribute('title', title);
+    await review();
+    await screen.findByText('Normal default');
+    act(() => {
+      queryClient.setQueryData(nodeKeys.detail(estimates.node_id, 'fee-estimates'), { ...estimates, normal: null, stale: true });
+    });
+    expect(await screen.findByText('Stale')).toBeVisible();
+    expect(within(screen.getByRole('dialog')).getByText(/^Observed /)).toHaveAttribute('title', title);
+    expect(screen.getByText('Start a new review')).toBeVisible();
   });
 });
 

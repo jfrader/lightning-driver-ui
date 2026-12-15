@@ -7,6 +7,28 @@ const SIZES = [
   { width: 1440, height: 900 },
 ];
 
+test('a blank send rate reviews the Normal default with its age and no quoted total', async ({ page }) => {
+  const requests = await installSyntheticApi(page);
+  await page.goto('/nodes/lnd-lab/onchain/send');
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel(/^Address/).fill('SYNTHETIC_REGTEST_ADDRESS_NOT_SENDABLE');
+  await dialog.getByLabel(/^Amount \(sat\)/).fill('10000');
+  await expect(dialog.getByLabel(/^Fee rate/)).toHaveValue('');
+  await expect(dialog.getByText(/Default: Normal 2 sat\/vB/)).toBeVisible();
+  const age = dialog.getByText(/^Observed .* ago$/);
+  await expect(age).toBeVisible();
+  await expectNoHorizontalOverflow(page);
+  await dialog.getByRole('button', { name: 'Review send' }).click();
+  await expect(dialog.getByText('Normal default')).toBeVisible();
+  await expect(age).toBeVisible();
+  await expect(dialog.getByText('Requested; the final fee can differ')).toBeVisible();
+  await expect(dialog.getByRole('term').filter({ hasText: 'Estimated fee' })).toBeVisible();
+  await expect(dialog.getByText('200 sat', { exact: true })).toBeVisible();
+  await expect(dialog.getByText('Total', { exact: true })).toHaveCount(0);
+  await expectNoHorizontalOverflow(page);
+  expect(requests.map(request => request.body)).toEqual([operation('send_onchain').request]);
+});
+
 test('@layout phone flow focus survives a visual-only keyboard resize and late content growth', async ({ page }) => {
   test.skip(page.viewportSize()?.width !== 390);
   await installSyntheticApi(page);
@@ -92,6 +114,7 @@ for (const size of SIZES) {
       await page.getByRole('button', { name: 'Review send' }).click();
 
       await expect(page.getByRole('heading', { name: 'Review send' })).toBeVisible();
+      await expect(page.getByText('Normal default')).toHaveCount(0);
       await expect(page.getByText('Requested; the final fee can differ')).toBeVisible();
       await expect(page.getByText('Total')).toHaveCount(0);
       await expectNoHorizontalOverflow(page);

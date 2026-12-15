@@ -1,3 +1,8 @@
+import { skipToken, useQuery } from '@tanstack/react-query';
+import { feeEstimatesQueryOptions } from '../../../api/node-queries';
+import { useCachedQueryData } from '../../../api/use-cached-query-data';
+import { Freshness } from '../../../components/Freshness';
+import { defaultRateKey } from '../use-submit-operation';
 import type { NodeSummary, Operation } from '../../../api/types';
 import { formatInteger, parseWireDecimal, wireToMsat } from '../../../lib/money';
 import { formatDurationSeconds } from '../../../lib/duration';
@@ -14,6 +19,16 @@ const FEE_LINE: Record<Exclude<FeeControl, 'none' | 'absolute_routing_limit'>, {
   cooperative_negotiation: { label: 'Closing fee', qualifier: 'Negotiated with the peer' },
 };
 
+function DefaultRate({ operation }: { operation: Operation }) {
+  const { data } = useQuery<string>({ queryKey: defaultRateKey(operation), queryFn: skipToken });
+  const estimates = useCachedQueryData(feeEstimatesQueryOptions(operation.node_id).queryKey);
+  return data ? (
+    <LedgerLine label="Normal default">
+      <Freshness observedAt={data} stale={!!estimates?.stale} />
+    </LedgerLine>
+  ) : null;
+}
+
 /** Requested rate and the node's estimate for an on-chain fee; there is no total, no fee is fixed. */
 function OnchainFee({ operation }: { operation: Operation }) {
   const { fee } = operation.review;
@@ -28,6 +43,7 @@ function OnchainFee({ operation }: { operation: Operation }) {
           <span>{`${formatInteger(parseWireDecimal(fee.fee_rate_sat_vbyte))} sat/vB`}</span>
         )}
       </LedgerLine>
+      {operation.request.kind === 'send_onchain' && <DefaultRate operation={operation} />}
       <LedgerLine label="Estimated fee" qualifier="Estimate">
         <Amount value={fee.fee_estimate_sat} unit="sat" />
       </LedgerLine>
