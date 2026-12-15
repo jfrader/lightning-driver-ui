@@ -25,17 +25,16 @@ function health(status: NodeStatus, snapshot: number, retained: boolean) {
   const online = status.status === 'online';
   const attention = outdated || !online || !status.observed_at ||
     status.synced_to_chain === false || status.synced_to_graph === false;
-  return { outdated, attention };
+  return { outdated, attention, online };
 }
 
 export function FleetHealth() {
   const fleet = useQuery(fleetQueryOptions());
   const now = useNow();
-  const missedPolls = Math.floor((now - fleet.dataUpdatedAt) / NODE_REFRESH_MS);
-  const expired = fleet.isError || missedPolls >= 2;
+  const expired = fleet.isError || now - fleet.dataUpdatedAt >= 2 * NODE_REFRESH_MS;
   return (
     <Flex direction="column" gap="sm">
-      <Observation query={fleet} name="fleet">
+      <Observation query={fleet} name="fleet" showFreshness={false}>
         {({ items, next_cursor, truncated, observed_at, stale }) => {
           const incomplete = next_cursor !== null || truncated;
           if (!items.length && !incomplete) return <div>No nodes</div>;
@@ -53,13 +52,12 @@ export function FleetHealth() {
               {truncated && ' · Results truncated'}
               {!!attention && ` · Needs attention: ${formatInteger(BigInt(attention))} loaded`}
             </div>
-            {rows.map(({ id, label, status, outdated }) => (
+            {rows.map(({ id, label, status, outdated, online }) => (
               <Row key={id}>
                 <TextLink to="/nodes/$nodeId" params={{ nodeId: id }}>{label}</TextLink>{' '}
                 {outdated && <Stale />}{' '}
-                {status.status !== 'online' && <StateWord state={NODE_STATUS[status.status]} />}
-                {status.status === 'online' && !outdated &&
-                  <StateWord state={status.observed_at ? NODE_STATUS.online : { tone: 'unknown', label: 'Unknown' }} />}
+                {(!online || !outdated) && <StateWord state={online && !status.observed_at
+                  ? { tone: 'unknown', label: 'Unknown' } : NODE_STATUS[status.status]} />}
                 <div>Chain: {syncLabel(status.synced_to_chain)} · Graph: {syncLabel(status.synced_to_graph)}</div>
                 <div>Block height: {numberValue(status.block_height)}</div>
                 <div>{status.observed_at ? <>Observed <UtcTime value={status.observed_at} now={now} /></> : 'Never observed'}</div>

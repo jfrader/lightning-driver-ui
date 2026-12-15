@@ -9,16 +9,17 @@ interface Snapshot {
   stale: boolean;
 }
 
-export function Observation<T extends Snapshot>({ query, name, children }: {
+export function Observation<T extends Snapshot>({ query, name, children, showFreshness = true }: {
   query: UseQueryResult<T>;
   name: string;
+  showFreshness?: boolean;
   children?: (data: T) => ReactNode;
 }) {
   return (
     <PendingRegion mode="local" identity={name} pending={query.isPending} refreshing={query.isFetching} label={`Loading ${name}…`}>
       {query.isError && <ErrorNotice error={query.error} stale={!!query.data} onRetry={() => void query.refetch()} />}
       {query.data && children?.(query.data)}
-      {query.data && <Freshness observedAt={query.data.observed_at} stale={query.data.stale || query.isError} />}
+      {showFreshness && query.data && <Freshness observedAt={query.data.observed_at} stale={query.data.stale || query.isError} />}
     </PendingRegion>
   );
 }
