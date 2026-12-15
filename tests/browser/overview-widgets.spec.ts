@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { scanAccessibility } from './accessibility';
 import { expectNoHorizontalOverflow } from './support';
 import { doubleText } from './text-size';
 import { FIXTURE_NOW, fixture, installSyntheticApi, operation, UNRESOLVED_OPERATION_ID } from './synthetic-api';
@@ -101,6 +102,38 @@ for (const theme of ['light', 'dark']) {
     });
   });
 }
+
+test('the widget and feed address the same review and Back restores the independent node record', async ({ page }) => {
+  await installSyntheticApi(page);
+  await page.goto(root);
+  const widget = page.getByRole('region', { name: 'Payment lifecycle' });
+  const feed = page.getByRole('list', { name: 'Recent activity' });
+  const review = feed.getByRole('link', { name: 'Payment review created' });
+  await expect(review).toBeVisible();
+  await feed.getByRole('link', { name: /Open payment/ }).click();
+  await expect(widget).toContainText('Completed');
+  await widget.getByRole('button', { name: 'Choose recent payment' }).click();
+  const choice = widget.getByRole('link', { name: /Review / });
+  await expect(choice).toHaveAttribute('href', (await review.getAttribute('href'))!);
+  await choice.press('Enter');
+  await expect(page).toHaveURL(new RegExp(`review=${UNRESOLVED_OPERATION_ID}`));
+  await page.reload();
+  await expect(widget).toContainText('Do not pay this invoice again');
+  await expect(widget.getByRole('link', { name: 'Operation details' })).toHaveAttribute('href',
+    `${root}/operations/${UNRESOLVED_OPERATION_ID}`);
+  const steps = widget.getByRole('listitem');
+  await expect(steps.filter({ hasText: 'Authorized and used' })).toContainText('Time not recorded');
+  await expect(steps.filter({ hasText: 'Sent to node' })).toContainText('Time not recorded');
+  await expect(steps.filter({ hasText: 'Last state change' })).toContainText('12:00:10');
+  await expect(steps.filter({ hasText: 'Last checked' })).toContainText('12:00:30');
+  await expect(steps.filter({ hasText: 'Final outcome' })).toContainText('Not observed yet');
+  expect((await scanAccessibility(page, axe => axe.include('#lifecycle'))).violations).toEqual([]);
+  await doubleText(page);
+  await expectNoHorizontalOverflow(page);
+  await page.goBack();
+  await expect(widget).toContainText('Completed');
+  await expect(widget).not.toContainText('Sent to node');
+});
 
 test('a selected review loads and fails locally while the feed and other reads succeed', async ({ page }) => {
   await installSyntheticApi(page);
