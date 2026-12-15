@@ -7,7 +7,7 @@ import { TextLink } from '../../components/TextLink';
 import { ACTIVITY_LIMIT, NODE_REFRESH_MS } from '../../config';
 import { publicPolicyQueryOptions } from '../auth/queries';
 import { NODE_DESTINATIONS, surfacesFor } from '../shell/nav-model';
-import { activity, activityPage, recentPayments } from './activity';
+import { activity, activityPage, recentPayments, type Entry } from './activity';
 import { ActivityRow } from './ActivityRow';
 import { Observation } from './Observation';
 
@@ -16,9 +16,21 @@ const Source = styled.div(({ theme }) => ({
   fontSize: theme.textSize.sm,
 }));
 
+function sample<T>({ isEnabled, data }: { isEnabled: boolean; data?: { items: T[] } }) {
+  return isEnabled && data ? data.items.slice(0, ACTIVITY_LIMIT) : [];
+}
+
+function limited(data: PageMeta & { items: unknown[] }) {
+  return data.truncated || data.next_cursor !== null || data.items.length >= ACTIVITY_LIMIT;
+}
+
 export function RecentActivity({ node }: { node: NodeSummary }) {
   const nodeId = node.id;
   const surfaces = surfacesFor(node);
+  return <NodeActivity key={`${nodeId}/${surfaces.join('/')}`} nodeId={nodeId} surfaces={surfaces} />;
+}
+
+function NodeActivity({ nodeId, surfaces }: { nodeId: string; surfaces: ReturnType<typeof surfacesFor> }) {
   const policy = useSuspenseQuery(publicPolicyQueryOptions).data;
   const operations = useQuery({
     ...operationsQueryOptions(nodeId, {}, activityPage), enabled: surfaces.includes('operations'),
@@ -35,36 +47,40 @@ export function RecentActivity({ node }: { node: NodeSummary }) {
   });
   const sources = ([
     ['operations', operations], ['payments', payments], ['invoices', invoices], ['onchain', transactions],
-  ] as const).filter(([key]) => surfaces.includes(key));
+  ] as const).filter(([, query]) => query.isEnabled);
   const entries = activity({
-    operations: operations.isEnabled ? operations.data?.items ?? [] : [],
-    payments: payments.isEnabled ? payments.data?.items ?? [] : [],
-    invoices: invoices.isEnabled ? invoices.data?.items ?? [] : [],
-    transactions: transactions.isEnabled ? transactions.data?.items ?? [] : [],
+    operations: sample(operations),
+    payments: sample(payments),
+    invoices: sample(invoices),
+    transactions: sample(transactions),
   });
-  const [reading, setReading] = useState<string[]>();
+  const [reading, setReading] = useState<Entry[]>();
   const visible = entries.slice(0, ACTIVITY_LIMIT);
-  const added = reading && visible.some(entry => !reading.includes(entry.key));
-  const rows = added ? reading.flatMap(key => entries.filter(entry => entry.key === key)) : visible;
-  const partial = entries.length > ACTIVITY_LIMIT || sources.some(([, { data }]) =>
-    data && (data.truncated || data.next_cursor || data.items.length >= ACTIVITY_LIMIT));
-  const empty = !entries.length && !partial && sources.every(([, query]) => query.isSuccess && !query.data.stale);
+  const changed = reading && (reading.length !== visible.length ||
+    visible.some((entry, i) => entry.key !== reading[i].key));
+  const rows = changed ? reading.map(row => entries.find(entry => entry.key === row.key) ?? row) : visible;
+  const partial = entries.length > ACTIVITY_LIMIT || sources.some(([, query]) =>
+    !query.isSuccess || query.data.stale || limited(query.data));
   return (
     <Flex direction="column" gap="sm">
-      {sources.length === 0 ? 'Activity unavailable' : empty && 'No recent activity'}
+      {sources.length === 0 ? 'Activity unavailable' : !rows.length && !partial && 'No recent activity'}
       <div onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setReading(undefined); }}>
-        {added && <Button onClick={() => setReading(undefined)}>New activity</Button>}
-        <Feed aria-label="Recent activity" onFocus={() => setReading(current => current ?? visible.map(entry => entry.key))}>
+        <Feed aria-label="Recent activity" onFocus={() => setReading(current => current ?? visible)}>
           {rows.map(entry => <ActivityRow key={entry.key} entry={entry} nodeId={nodeId} />)}
         </Feed>
+        {changed && <Button onClick={() => setReading(undefined)}>New activity</Button>}
       </div>
-      {partial && <small>Partial activity · Up to {ACTIVITY_LIMIT} per source</small>}
+      {!!sources.length && <small>
+        {(partial || changed) && 'Partial activity · '}Up to {ACTIVITY_LIMIT} entries · {ACTIVITY_LIMIT} per source
+        {rows.length > 1 && ' · Newest dated first · Ties by source, then ID'}
+      </small>}
       <Flex wrap gap="md">
         {sources.map(([key, query]) => (
           <Source key={key}>
             <TextLink to={NODE_DESTINATIONS[key].to} params={{ nodeId }} search={{}}>
               All {NODE_DESTINATIONS[key].label.toLowerCase()}
             </TextLink>
+            {query.data && limited(query.data) && ' · Limited sample'}
             <Observation<PageMeta> query={query} name={key} />
           </Source>
         ))}

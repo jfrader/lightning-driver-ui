@@ -72,7 +72,7 @@ export function ActivityRow({ entry, nodeId }: { entry: Entry; nodeId: string })
     <Row>
       {content()}
       {related && <TextLink to="/nodes/$nodeId/operations/$operationId" params={{ nodeId, operationId: related.id }}>Related operation</TextLink>}
-      <small>{entry.at ? formatDateTime(entry.at) : 'Undated'}</small>
+      <small>{entry.at && entry.source === 'transactions' && 'Occurred '}{entry.at ? formatDateTime(entry.at) : 'Undated'}</small>
       <code>{id} {entry.at}</code>
     </Row>
   );
