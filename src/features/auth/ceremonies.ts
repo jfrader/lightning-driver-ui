@@ -8,12 +8,15 @@ import {
   finishLogin,
   finishNostr,
   getBootstrap,
+  loginWithPassword,
   startEnrollment,
   startLogin,
   startNostr,
 } from './api';
 import { signNostrEvent } from './nostr';
 import { requestPasskeyAssertion, requestPasskeyRegistration } from './passkey';
+import { SIGN_IN_COPY } from './sign-in-problem';
+import { ReauthenticationRequiredError } from './reauthentication-required';
 
 /** Fresh preauth context, server challenge, passkey assertion, then a new session. */
 export async function signInWithPasskey(): Promise<Session> {
@@ -21,6 +24,11 @@ export async function signInWithPasskey(): Promise<Session> {
   const challenge = await startLogin(preauthToken);
   const credential = await requestPasskeyAssertion(challenge.options);
   return finishLogin(preauthToken, challenge.challenge_id, credential);
+}
+
+export async function signInWithPassword(password: string): Promise<Session> {
+  const { csrf_token: preauthToken } = await getBootstrap();
+  return loginWithPassword(preauthToken, password);
 }
 
 /** Registers a passkey with a one-use enrollment token issued on the host. */
@@ -54,6 +62,7 @@ export async function enrollNostr(enrollmentToken: string): Promise<Session> {
 
 /** Signs in again with the method that owns this session, replacing it with a fresh one. */
 async function proveCurrentMethod(method: AuthMethod): Promise<Session> {
+  if (method === 'password') throw new ReauthenticationRequiredError(SIGN_IN_COPY.passwordReauthentication);
   return method === 'passkey' ? signInWithPasskey() : signInWithNostr();
 }
 

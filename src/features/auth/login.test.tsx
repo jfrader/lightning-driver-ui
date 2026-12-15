@@ -44,6 +44,88 @@ beforeEach(() => {
   webauthn.browserSupportsWebAuthn.mockReturnValue(true);
 });
 
+describe('password sign-in', () => {
+  function passwordHost() {
+    webauthn.browserSupportsWebAuthn.mockReturnValue(false);
+    server.use(http.get(api('/auth/bootstrap'), () => HttpResponse.json({
+      ...fixture('bootstrap'),
+      login_available: true,
+      passkey_login_available: false,
+      nostr_login_available: false,
+      password_login_available: true,
+      enrollment_available: false,
+    })));
+  }
+
+  it('shows only the password form on a password-only host', async () => {
+    passwordHost();
+    renderApp('/login');
+    const field = await screen.findByLabelText(/^Password/);
+    expect(field).toHaveAttribute('type', 'password');
+    expect(field).toHaveAttribute('autocomplete', 'current-password');
+    expect(screen.getByRole('button', { name: 'Continue with password' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'Continue with passkey' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Sign in with Nostr' })).not.toBeInTheDocument();
+  });
+
+  it('submits the unmodified password with fresh preauth CSRF and enters the requested page', async () => {
+    passwordHost();
+    let received: unknown;
+    let csrf: string | null = null;
+    let signedIn = false;
+    const session = { ...fixture('session'), auth_method: 'password' };
+    server.use(
+      http.post(api('/auth/password'), async ({ request }) => {
+        received = await request.json();
+        csrf = request.headers.get('X-CSRF-Token');
+        signedIn = true;
+        return HttpResponse.json(session);
+      }),
+      http.get(api('/session'), () => signedIn
+        ? HttpResponse.json(session)
+        : HttpResponse.json(safeError('session_required', 'Sign in.'), { status: 401 })),
+    );
+    const view = renderApp('/nodes/lnd-lab/payments');
+    await view.user.type(await screen.findByLabelText(/^Password/), ' correct horse ');
+    await view.user.click(screen.getByRole('button', { name: 'Continue with password' }));
+    expect(await screen.findByRole('heading', { name: 'Payments' })).toBeInTheDocument();
+    expect(received).toEqual({ password: ' correct horse ' });
+    expect(csrf).toBe(fixture('bootstrap').csrf_token);
+    expect(webauthn.startAuthentication).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['authentication_failed', 401, {}, 'Incorrect password.'],
+    ['rate_limited', 429, { 'Retry-After': '30' }, 'Too many attempts. Try again in 30 seconds.'],
+  ] as const)('shows %s without leaving sign-in', async (code, status, headers, text) => {
+    passwordHost();
+    server.use(http.post(api('/auth/password'), () => HttpResponse.json(safeError(code, code), { status, headers })));
+    const view = renderApp('/login');
+    await view.user.type(await screen.findByLabelText(/^Password/), 'wrong password');
+    await view.user.click(screen.getByRole('button', { name: 'Continue with password' }));
+    expect(await screen.findByText(text)).toBeInTheDocument();
+    expect(view.router.state.location.pathname).toBe('/login');
+    if (code === 'rate_limited') {
+      expect(screen.getByRole('button', { name: 'Continue with password' })).toBeDisabled();
+      expect(screen.getByLabelText(/^Password/)).toBeDisabled();
+    }
+  });
+
+  it.each(['network', 'server'] as const)('shows a %s failure without offering a browser signer', async (failure) => {
+    passwordHost();
+    server.use(http.post(api('/auth/password'), () => failure === 'network'
+      ? HttpResponse.error()
+      : HttpResponse.json(safeError('internal_error', 'Sign-in unavailable.'), { status: 503 })));
+    const view = renderApp('/login');
+    await view.user.type(await screen.findByLabelText(/^Password/), 'password');
+    await view.user.click(screen.getByRole('button', { name: 'Continue with password' }));
+    expect(await screen.findByText(failure === 'network' ? 'No response' : 'Sign-in unavailable.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Continue with password' })).toBeEnabled();
+    expect(view.router.state.location.pathname).toBe('/login');
+    expect(webauthn.startAuthentication).not.toHaveBeenCalled();
+  });
+});
+
 describe('sign-in states and copy (screens spec §6.1)', () => {
   it('L0: titles the pane and announces loading, with no control', async () => {
     server.use(

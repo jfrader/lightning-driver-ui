@@ -10,8 +10,14 @@ describe('generated contract validators', () => {
   it('accept the frozen fixtures', () => {
     expect(Session(fixture('session'))).toBe(true);
     expect(Operation(fixture('operation_review'))).toBe(true);
-    expect(AuthBootstrap(fixture('bootstrap'))).toBe(true);
     expect(NodeSummary(fixture('node_lnd'))).toBe(true);
+  });
+
+  it('requires explicit password availability in bootstrap responses', () => {
+    const bootstrap = fixture('bootstrap');
+    expect(AuthBootstrap(bootstrap)).toBe(true);
+    expect(AuthBootstrap({ ...bootstrap, password_login_available: true })).toBe(true);
+    expect(AuthBootstrap({ ...bootstrap, password_login_available: undefined })).toBe(false);
   });
 
   it('check the Nostr shapes, including the inline identities list', () => {

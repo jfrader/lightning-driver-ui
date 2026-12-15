@@ -1,10 +1,11 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { clearSessionCsrfToken } from '../../api/csrf';
+import { randomId } from '../../lib/random-id';
 import type { LoginNotice } from './login-state';
 import { NOSTR_SIGNER_STORAGE_KEY } from './signer-state';
 
 const SESSION_CHANNEL = 'lightning-driver.session';
-const source = crypto.randomUUID();
+const source = randomId();
 export type SessionEvent = LoginNotice | 'session_changed';
 
 export function clearSession(queryClient: QueryClient, preserveSigner = false) {

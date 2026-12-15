@@ -18,6 +18,7 @@ import { NostrSignerControl } from './NostrSignerControl';
 
 const Line = styled.p({ margin: 0 });
 
+type EnrollmentMethod = Exclude<AuthMethod, 'password'>;
 
 interface EnrollMethod {
   submit: string;
@@ -27,7 +28,8 @@ interface EnrollMethod {
   clearsToken: boolean;
 }
 
-const ENROLL_METHOD: Record<AuthMethod, EnrollMethod> = {
+// Password enrollment is a host CLI step, not a browser ceremony.
+const ENROLL_METHOD: Record<EnrollmentMethod, EnrollMethod> = {
   passkey: { submit: 'Create passkey', check: checkEnrollmentToken, enroll: enrollPasskey, clearsToken: true },
   nostr: { submit: 'Sign with Nostr', check: checkHexEnrollmentToken, enroll: enrollNostr, clearsToken: false },
 };
@@ -48,11 +50,11 @@ interface EnrollFormProps {
 export function EnrollForm({ browser, onBack, onSession, autoFocus }: EnrollFormProps) {
   const size = useControlSize();
   const [token, setToken] = useState('');
-  const [method, setMethod] = useState<AuthMethod>(browser.passkey ? 'passkey' : 'nostr');
+  const [method, setMethod] = useState<EnrollmentMethod>(browser.passkey ? 'passkey' : 'nostr');
   const [invalid, setInvalid] = useState<string | null>(null);
   const cooldown = useCooldown();
   const enroll = useMutation({
-    mutationFn: ({ chosen, value }: { chosen: AuthMethod; value: string }) => ENROLL_METHOD[chosen].enroll(value),
+    mutationFn: ({ chosen, value }: { chosen: EnrollmentMethod; value: string }) => ENROLL_METHOD[chosen].enroll(value),
     onSuccess: onSession,
     onError: (error, { chosen }) => {
       const problem = signUpProblem(error, chosen);
@@ -103,17 +105,17 @@ export function EnrollForm({ browser, onBack, onSession, autoFocus }: EnrollForm
             label="Sign-in method"
             size={size}
             disabled={enroll.isPending}
-            options={keysOf(AUTH_METHOD_LABEL).map((value) => ({
+            options={keysOf(ENROLL_METHOD).map((value) => ({
               value,
               label: AUTH_METHOD_LABEL[value],
               disabled: !browser[value],
             }))}
             value={method}
             onValueChange={(value) => {
-              if (isKeyOf(AUTH_METHOD_LABEL, value)) setMethod(value);
+              if (isKeyOf(ENROLL_METHOD, value)) setMethod(value);
             }}
           />
-          {keysOf(AUTH_METHOD_LABEL)
+          {keysOf(ENROLL_METHOD)
             .filter((value) => !browser[value])
             .map((value) => (
               <Line key={value}>{METHOD_COPY[value].unsupported}</Line>

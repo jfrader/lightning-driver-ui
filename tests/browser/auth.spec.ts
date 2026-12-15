@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { APP_ORIGIN, fixture, installSyntheticApi } from './synthetic-api';
+import { APP_ORIGIN, fixture, installSyntheticApi, operation } from './synthetic-api';
 import { expectNoHorizontalOverflow, isPhone } from './support';
 import { doubleText } from './text-size';
 
@@ -9,6 +9,29 @@ const SIZES = [
   { width: 390, height: 844 },
   { width: 1440, height: 900 },
 ];
+
+test('password login returns to the review and confirms with its recent-auth grant', async ({ page }) => {
+  await installSyntheticApi(page);
+  const payment = operation('pay_invoice');
+  const session = { ...fixture('session'), auth_method: 'password' };
+  await page.route('**/api/v1/auth/bootstrap', route => route.fulfill({
+    json: { ...fixture('bootstrap'), passkey_login_available: true, password_login_available: true },
+  }));
+  await page.route('**/api/v1/auth/password', route => route.fulfill({ json: session }));
+  await page.route('**/api/v1/session', route => route.fulfill({ json: session }));
+  const redirect = `/nodes/lnd-lab/operations/${payment.id}`;
+  await page.goto(`/login?redirect=${encodeURIComponent(redirect)}`);
+  await expect(page.getByRole('button', { name: 'Continue with passkey' })).toBeEnabled();
+  await page.getByLabel(/^Password/).fill('synthetic password');
+  await page.getByRole('button', { name: 'Continue with password' }).click();
+  await expect(page).toHaveURL(redirect);
+  const confirm = page.waitForRequest(`**/operations/${payment.id}/confirm`);
+  await page.getByRole('button', { name: 'Pay with password' }).click();
+  expect((await confirm).postDataJSON()).toEqual({
+    review_digest: payment.review.digest,
+    authorization_id: fixture('recent_authorize_start').authorization.authorization_id,
+  });
+});
 
 test('@layout sign-in and enrollment actions remain contained at 200% text size', async ({ page }) => {
   await installSyntheticApi(page);
@@ -66,6 +89,38 @@ async function hostAllows(page: Page, login: boolean, enrollment: boolean) {
 for (const size of SIZES) {
   test.describe(`at ${size.width}`, () => {
     test.use({ viewport: size });
+
+    test('password-only sign-in uses a labelled form and reports rejection without other methods', async ({ page }) => {
+      await installSyntheticApi(page);
+      await page.route('**/api/v1/auth/bootstrap', route => route.fulfill({
+        json: { ...fixture('bootstrap'), login_available: true, passkey_login_available: false,
+          nostr_login_available: false, password_login_available: true, enrollment_available: false },
+      }));
+      let body: unknown;
+      await page.route('**/api/v1/auth/password', async route => {
+        body = route.request().postDataJSON();
+        await route.fulfill({ status: 401, json: { error: { code: 'authentication_failed', message: 'Incorrect password.',
+          request_id: '00000000-0000-4000-8000-000000000999', operation_id: null, outcome: 'not_applicable' } } });
+      });
+      await page.goto('/login');
+      const field = page.getByLabel(/^Password/);
+      const action = page.getByRole('button', { name: 'Continue with password' });
+      await expect(field).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Continue with passkey' })).toHaveCount(0);
+      await expect(page.getByRole('button', { name: 'Sign in with Nostr' })).toHaveCount(0);
+      await expectTouchTarget(page, field);
+      await expectTouchTarget(page, action);
+      await page.keyboard.press('Tab');
+      await expect(field).toBeFocused();
+      await page.keyboard.type('wrong password');
+      await page.keyboard.press('Enter');
+      await expect(page.getByText('Incorrect password.', { exact: true })).toBeVisible();
+      expect(body).toEqual({ password: 'wrong password' });
+      await expect(field).toHaveValue('');
+      await doubleText(page);
+      await expectNoHorizontalOverflow(page);
+      await expect(action).toBeEnabled();
+    });
 
     test('sign-in: one passkey action, reachable by keyboard, with no overflow', async ({ page }) => {
       await installSyntheticApi(page);

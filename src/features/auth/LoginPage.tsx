@@ -6,12 +6,14 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { getRouteApi, useNavigate, useRouter } from '@tanstack/react-router';
 import type { AuthMethod, Session } from '../../api/types';
 import { ErrorNotice } from '../../components/ErrorNotice';
+import { FormTextField } from '../../components/FormTextField';
 import { wrappingControlText } from '../../components/control-styles';
 import { safeRedirectPath } from '../../lib/safe-redirect';
 import { useControlSize } from '../shell/use-shell-layout';
 import { visuallyHidden } from '../../components/visually-hidden';
 import { AuthLayout } from './AuthLayout';
-import { signInWithNostr, signInWithPasskey } from './ceremonies';
+import { signInWithNostr, signInWithPasskey, signInWithPassword } from './ceremonies';
+import { AUTH_METHOD_LABEL } from './labels';
 import { HostInstruction } from './HostInstruction';
 import { LOGIN_NOTICE, loginState } from './login-state';
 import { NostrSignerControl } from './NostrSignerControl';
@@ -29,7 +31,7 @@ const route = getRouteApi('/login');
 const Hidden = styled.span(visuallyHidden);
 const Line = styled.p({ margin: 0 });
 
-const SIGN_IN: Record<AuthMethod, () => Promise<Session>> = {
+const SIGN_IN: Record<Exclude<AuthMethod, 'password'>, () => Promise<Session>> = {
   passkey: signInWithPasskey,
   nostr: signInWithNostr,
 };
@@ -47,6 +49,7 @@ export function LoginPage() {
   // Leaving enrollment returns focus to the sign-in action the operator came from.
   const [backFromEnroll, setBackFromEnroll] = useState(false);
   const cooldown = useCooldown();
+  const [password, setPassword] = useState('');
   const nostrReasonId = useId();
   const signerAvailable = useNostrSigner();
 
@@ -55,9 +58,15 @@ export function LoginPage() {
     void navigate({ href: safeRedirectPath(redirect), replace: true });
   };
   const signIn = useMutation({
-    mutationFn: (method: AuthMethod) => SIGN_IN[method](),
-    onSuccess: enter,
+    mutationFn: (method: AuthMethod) => method === 'password'
+      ? signInWithPassword(password)
+      : SIGN_IN[method](),
+    onSuccess: (session) => {
+      setPassword('');
+      enter(session);
+    },
     onError: (error, method) => {
+      setPassword('');
       const problem = signInProblem(error, method);
       if (problem.kind === 'rate_limited') cooldown.start(problem.seconds);
     },
@@ -70,6 +79,7 @@ export function LoginPage() {
   const enrollmentAction = bootstrap.data?.enrollment_available && (
     <Button variant="ghost" size={size} sx={wrappingControlText(size)} onClick={() => {
       enteredEnrollment.current = true;
+      setPassword('');
       setBackFromEnroll(true);
       void navigate({ to: '/login', search: { redirect, notice, enroll: 1 } });
     }} disabled={signIn.isPending}>
@@ -77,7 +87,7 @@ export function LoginPage() {
     </Button>
   );
 
-  const browser = { passkey: browserSupportsWebAuthn(), nostr: signerAvailable };
+  const browser = { passkey: browserSupportsWebAuthn(), nostr: signerAvailable, password: true as const };
   const state = loginState({ browser: { ...browser, nostr: true }, bootstrap, enrolling });
   if (notice === 'sign_out_failed') {
     return (
@@ -143,18 +153,46 @@ export function LoginPage() {
       );
     case 'sign_in': {
       const pending = (method: AuthMethod) => signIn.isPending && signIn.variables === method;
-      // Passkey stays the primary action; Nostr takes that role only when it is the sole method.
-      const nostrPrimary = !state.passkey;
+      // Prefer passkey, then password; Nostr is primary only when it is the sole method.
+      const nostrPrimary = !state.passkey && !state.password;
       return (
         <AuthLayout title="Sign in">
           {notice && <Alert tone="info">{LOGIN_NOTICE[notice]}</Alert>}
+          {state.password && (
+            <form onSubmit={(event) => {
+              event.preventDefault();
+              if (!password || signIn.isPending || cooldown.active) return;
+              signIn.mutate('password');
+            }}>
+              <Flex direction="column" gap="md">
+                <FormTextField
+                  label={AUTH_METHOD_LABEL.password}
+                  name="password"
+                  type="password"
+                  autoComplete="current-password"
+                  size="lg"
+                  value={password}
+                  onValueChange={setPassword}
+                  disabled={signIn.isPending || cooldown.active}
+                  autoFocus={backFromEnroll && !state.passkey}
+                  required
+                />
+                <Button type="submit" tone={state.passkey ? undefined : 'accent'}
+                  variant={state.passkey ? 'outline' : 'solid'} size={state.passkey ? size : 'lg'}
+                  sx={wrappingControlText(state.passkey ? size : 'lg')}
+                  loading={pending('password')} disabled={cooldown.active || signIn.isPending}>
+                  {SIGN_IN_COPY.passwordSubmit}
+                </Button>
+              </Flex>
+            </form>
+          )}
           {state.passkey && (
             <Button
               tone="accent"
               size="lg"
               sx={wrappingControlText('lg')}
               loading={pending('passkey')}
-              disabled={cooldown.active || pending('nostr')}
+              disabled={cooldown.active || pending('nostr') || pending('password')}
               autoFocus={backFromEnroll}
               onClick={() => signIn.mutate('passkey')}
             >
@@ -169,7 +207,7 @@ export function LoginPage() {
                 size={nostrPrimary ? 'lg' : size}
                 sx={wrappingControlText(nostrPrimary ? 'lg' : size)}
                 loading={pending('nostr')}
-                disabled={!browser.nostr || cooldown.active || pending('passkey')}
+                disabled={!browser.nostr || cooldown.active || pending('passkey') || pending('password')}
                 autoFocus={backFromEnroll && nostrPrimary}
                 aria-describedby={browser.nostr ? undefined : nostrReasonId}
                 onClick={() => signIn.mutate('nostr')}

@@ -13,7 +13,7 @@ import { build } from 'esbuild';
 
 // Frozen backend-owned API v1 (GURI-2908). The snapshot is a consumer copy; change it only by
 // copying a newly frozen revision and updating these hashes.
-const FROZEN_SHA256 = '5371441abae83a5a06c12627279f591325349ff93ebd91d54ba7a87933e80429';
+const FROZEN_SHA256 = 'c7b8d684a47650c743c5e85e234f7f9d6b34eb21171982d094c8c865e380f754';
 const FROZEN_EXAMPLES_SHA256 = 'e5af66a0b8ba6f390eb86a247a763800cd173034fd166ae8f2c0b0ae7c5c86f9';
 const CONTRACT_URL = new URL('../contract/openapi.v1.json', import.meta.url);
 const EXAMPLES_URL = new URL('../contract/examples.v1.json', import.meta.url);

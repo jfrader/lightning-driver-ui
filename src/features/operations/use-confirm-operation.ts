@@ -21,9 +21,11 @@ import type {
 import { throwIfAbandoned, useAttempt, type Attempt } from '../../lib/use-attempt';
 import { signNostrEvent } from '../auth/nostr';
 import { requestPasskeyAssertion } from '../auth/passkey';
+import { ReauthenticationRequiredError } from '../auth/reauthentication-required';
 import { sessionQueryOptions } from '../auth/queries';
 import { invalidateAffectedReads } from './affected-reads';
 import { markConfirmAnswered, markConfirmSent } from './confirming';
+import { PASSWORD_APPROVAL_REQUIRES_SIGN_IN } from './labels';
 import { UnansweredConfirmationError, isUnansweredConfirmation } from './unanswered';
 
 type Grant = OperationAuthorization;
@@ -77,8 +79,16 @@ async function authorize<Challenge>(operation: Operation, attempt: Attempt, step
   return checkedGrant(grant, operation);
 }
 
-/** A passkey session proves with WebAuthn, a Nostr session with a signature from its key. */
+// A password session can receive a recent-auth grant, but cannot answer a WebAuthn challenge.
+const passwordStepUp: StepUp<AuthenticationChallenge> = {
+  start: startOperationAuthorization,
+  prove: async () => {
+    throw new ReauthenticationRequiredError(PASSWORD_APPROVAL_REQUIRES_SIGN_IN);
+  },
+};
+
 const AUTHORIZE: Record<AuthMethod, (operation: Operation, attempt: Attempt) => Promise<string>> = {
+  password: (operation, attempt) => authorize(operation, attempt, passwordStepUp),
   passkey: (operation, attempt) => authorize(operation, attempt, passkeyStepUp),
   nostr: (operation, attempt) => authorize(operation, attempt, nostrStepUp),
 };

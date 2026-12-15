@@ -2404,6 +2404,7 @@ function validate129(data, { instancePath = "", parentData, parentDataProperty, 
 }
 validate129.evaluated = { "props": true, "dynamicProps": false, "dynamicItems": false };
 var AuthBootstrap = validate141;
+var schema45 = { "type": "object", "additionalProperties": false, "required": ["csrf_token", "expires_at", "login_available", "passkey_login_available", "nostr_login_available", "enrollment_available", "public_origin", "rp_id", "password_login_available"], "properties": { "csrf_token": { "type": "string", "minLength": 16, "maxLength": 256 }, "expires_at": { "type": "string", "format": "date-time" }, "login_available": { "type": "boolean" }, "passkey_login_available": { "type": "boolean" }, "nostr_login_available": { "type": "boolean" }, "enrollment_available": { "type": "boolean", "description": "Host bootstrap currently armed; not an enrollment authorization" }, "public_origin": { "type": "string", "format": "uri" }, "rp_id": { "type": "string" }, "password_login_available": { "type": "boolean" } } };
 var formats6 = require_formats().fullFormats.uri;
 function validate141(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
@@ -2418,13 +2419,13 @@ function validate141(data, { instancePath = "", parentData, parentDataProperty, 
   if (errors === 0) {
     if (data && typeof data == "object" && !Array.isArray(data)) {
       let missing0;
-      if (data.csrf_token === void 0 && (missing0 = "csrf_token") || data.expires_at === void 0 && (missing0 = "expires_at") || data.login_available === void 0 && (missing0 = "login_available") || data.passkey_login_available === void 0 && (missing0 = "passkey_login_available") || data.nostr_login_available === void 0 && (missing0 = "nostr_login_available") || data.enrollment_available === void 0 && (missing0 = "enrollment_available") || data.public_origin === void 0 && (missing0 = "public_origin") || data.rp_id === void 0 && (missing0 = "rp_id")) {
+      if (data.csrf_token === void 0 && (missing0 = "csrf_token") || data.expires_at === void 0 && (missing0 = "expires_at") || data.login_available === void 0 && (missing0 = "login_available") || data.passkey_login_available === void 0 && (missing0 = "passkey_login_available") || data.nostr_login_available === void 0 && (missing0 = "nostr_login_available") || data.enrollment_available === void 0 && (missing0 = "enrollment_available") || data.public_origin === void 0 && (missing0 = "public_origin") || data.rp_id === void 0 && (missing0 = "rp_id") || data.password_login_available === void 0 && (missing0 = "password_login_available")) {
         validate141.errors = [{ instancePath, schemaPath: "#/required", keyword: "required", params: { missingProperty: missing0 }, message: "must have required property '" + missing0 + "'" }];
         return false;
       } else {
         const _errs1 = errors;
         for (const key0 in data) {
-          if (!(key0 === "csrf_token" || key0 === "expires_at" || key0 === "login_available" || key0 === "passkey_login_available" || key0 === "nostr_login_available" || key0 === "enrollment_available" || key0 === "public_origin" || key0 === "rp_id")) {
+          if (!func1.call(schema45.properties, key0)) {
             validate141.errors = [{ instancePath, schemaPath: "#/additionalProperties", keyword: "additionalProperties", params: { additionalProperty: key0 }, message: "must NOT have additional properties" }];
             return false;
             break;
@@ -2550,6 +2551,18 @@ function validate141(data, { instancePath = "", parentData, parentDataProperty, 
                           var valid0 = _errs16 === errors;
                         } else {
                           var valid0 = true;
+                        }
+                        if (valid0) {
+                          if (data.password_login_available !== void 0) {
+                            const _errs18 = errors;
+                            if (typeof data.password_login_available !== "boolean") {
+                              validate141.errors = [{ instancePath: instancePath + "/password_login_available", schemaPath: "#/properties/password_login_available/type", keyword: "type", params: { type: "boolean" }, message: "must be boolean" }];
+                              return false;
+                            }
+                            var valid0 = _errs18 === errors;
+                          } else {
+                            var valid0 = true;
+                          }
                         }
                       }
                     }
@@ -3382,7 +3395,7 @@ function validate152(data, { instancePath = "", parentData, parentDataProperty, 
 }
 validate152.evaluated = { "props": true, "dynamicProps": false, "dynamicItems": false };
 var Session = validate159;
-var schema53 = { "type": "object", "additionalProperties": false, "required": ["authenticated", "auth_method", "csrf_token", "expires_at", "idle_expires_at", "last_authenticated_at", "reauth"], "properties": { "authenticated": { "const": true, "type": "boolean" }, "auth_method": { "type": "string", "enum": ["passkey", "nostr"] }, "nostr_pubkey": { "$ref": "#/components/schemas/Hash32" }, "csrf_token": { "type": "string", "minLength": 16, "maxLength": 256 }, "expires_at": { "type": "string", "format": "date-time" }, "idle_expires_at": { "type": "string", "format": "date-time" }, "last_authenticated_at": { "type": "string", "format": "date-time" }, "reauth": { "$ref": "#/components/schemas/ReauthPolicy" } } };
+var schema53 = { "type": "object", "additionalProperties": false, "required": ["authenticated", "auth_method", "csrf_token", "expires_at", "idle_expires_at", "last_authenticated_at", "reauth"], "properties": { "authenticated": { "const": true, "type": "boolean" }, "auth_method": { "type": "string", "enum": ["passkey", "nostr", "password"] }, "nostr_pubkey": { "$ref": "#/components/schemas/Hash32" }, "csrf_token": { "type": "string", "minLength": 16, "maxLength": 256 }, "expires_at": { "type": "string", "format": "date-time" }, "idle_expires_at": { "type": "string", "format": "date-time" }, "last_authenticated_at": { "type": "string", "format": "date-time" }, "reauth": { "$ref": "#/components/schemas/ReauthPolicy" } } };
 function validate161(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
@@ -3665,7 +3678,7 @@ function validate159(data, { instancePath = "", parentData, parentDataProperty, 
                 validate159.errors = [{ instancePath: instancePath + "/auth_method", schemaPath: "#/properties/auth_method/type", keyword: "type", params: { type: "string" }, message: "must be string" }];
                 return false;
               }
-              if (!(data1 === "passkey" || data1 === "nostr")) {
+              if (!(data1 === "passkey" || data1 === "nostr" || data1 === "password")) {
                 validate159.errors = [{ instancePath: instancePath + "/auth_method", schemaPath: "#/properties/auth_method/enum", keyword: "enum", params: { allowedValues: schema53.properties.auth_method.enum }, message: "must be equal to one of the allowed values" }];
                 return false;
               }

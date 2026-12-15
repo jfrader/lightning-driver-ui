@@ -39,6 +39,16 @@ export function startLogin(preauthToken: string) {
   });
 }
 
+export function loginWithPassword(preauthToken: string, password: string) {
+  return apiRequest({
+    method: 'POST',
+    path: '/auth/password',
+    body: { password },
+    csrf: { kind: 'preauth', token: preauthToken },
+    response: Session,
+  });
+}
+
 export function finishLogin(preauthToken: string, challengeId: string, credential: AuthenticationCredential) {
   return apiRequest({
     method: 'POST',

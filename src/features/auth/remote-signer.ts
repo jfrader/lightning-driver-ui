@@ -2,6 +2,7 @@ import { BunkerSigner, createNostrConnectURI, parseBunkerInput, type BunkerPoint
 import { generateSecretKey, getPublicKey, type Event } from 'nostr-tools/pure';
 import { decrypt, getConversationKey } from 'nostr-tools/nip44';
 import { SimplePool } from 'nostr-tools/pool';
+import { randomId } from '../../lib/random-id';
 import type { NostrSigner } from './signer';
 import { NostrSignerError, REMOTE_SIGNER_TIMEOUT_MS } from './signer-errors';
 
@@ -189,7 +190,7 @@ export async function connectRemoteSigner(
       if (options.onURI) {
         const uri = createNostrConnectURI({
           clientPubkey: getPublicKey(key), relays: bunker.relays,
-          secret: crypto.randomUUID(), name: 'Lightning Driver', perms: ['sign_event:27235'],
+          secret: randomId(), name: 'Lightning Driver', perms: ['sign_event:27235'],
         });
         options.onURI(uri);
         client = await clients.fromURI(key, uri, abort.signal);
