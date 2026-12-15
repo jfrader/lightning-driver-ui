@@ -75,10 +75,10 @@ test('liquidity bars match the exact fixture ratios, remainder included, and non
     const remote = BigInt(channel.remote_msat ?? '0');
     const parts = [local, remote, capacity - local - remote].filter((part) => part > 0n);
     const bar = page.getByRole('img', { name });
-    await expect(bar.locator('path.recharts-rectangle')).toHaveCount(parts.length);
+    await expect(bar.locator('svg rect')).toHaveCount(parts.length);
     const { frame, widths } = await bar.evaluate((element) => ({
       frame: element.getBoundingClientRect().width,
-      widths: Array.from(element.querySelectorAll<SVGGraphicsElement>('path.recharts-rectangle')).map(
+      widths: Array.from(element.querySelectorAll<SVGGraphicsElement>('svg rect')).map(
         (segment) => segment.getBBox().width,
       ),
     }));

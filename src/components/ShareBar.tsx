@@ -1,8 +1,7 @@
 import { Suspense, lazy } from 'react';
 import { styled } from '@jfrader/ui';
 import { SHARE_BAR_HEIGHT } from '../config';
-import { useChartColors, type ChartTone } from '../features/appearance/appearance-context';
-import { chartGeometry } from '../lib/ratio';
+import type { ChartTone } from '../features/appearance/appearance-context';
 
 const ShareBarChart = lazy(() => import('../charts/ShareBarChart'));
 
@@ -28,17 +27,12 @@ interface ShareBarProps {
  * chunk loads, so nothing shifts; it is one image whose name carries the numbers printed beside it.
  */
 export function ShareBar({ label, summary, totalMsat, parts, size = 'inline' }: ShareBarProps) {
-  const colors = useChartColors();
+  if (totalMsat <= 0n || parts.reduce((sum, part) => sum + part.msat, 0n) !== totalMsat) return null;
   const height = SHARE_BAR_HEIGHT[size];
   return (
     <Frame barHeight={height} role="img" aria-label={`${label}: ${summary}`}>
       <Suspense fallback={null}>
-        <ShareBarChart
-          height={height}
-          total={chartGeometry(totalMsat)}
-          separator={colors.separator}
-          segments={parts.map((part) => ({ id: part.id, value: chartGeometry(part.msat), fill: colors[part.tone] }))}
-        />
+        <ShareBarChart totalMsat={totalMsat} parts={parts} />
       </Suspense>
     </Frame>
   );
