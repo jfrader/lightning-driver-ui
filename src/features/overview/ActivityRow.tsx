@@ -15,8 +15,9 @@ import type { Entry } from './activity';
 const Row = styled.li(({ theme }) => ({
   display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: theme.space[3],
   borderBlockEnd: `1px solid ${theme.color.borderSubtle}`, fontSize: theme.textSize.sm,
+  '& a': { marginBlockEnd: theme.space[1] },
   '& small': { flexBasis: '100%', color: theme.color.textMuted },
-  '&:not(:hover, :focus-within) [data-activity-detail]': { display: 'none' },
+  '&:not(:hover, :has(:focus-visible)) [data-activity-detail]': { display: 'none' },
 }));
 
 export function ActivityRow({ entry, nodeId }: { entry: Entry; nodeId: string }) {
