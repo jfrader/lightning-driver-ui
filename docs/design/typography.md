@@ -4,7 +4,7 @@
 
 Lightning Driver needs a deliberate typography system for its warm near-black-and-amber interface without sacrificing financial-data precision or dense-screen readability. Fran must choose the UI typeface by seeing the actual product structure, not isolated alphabet samples or an agent’s preference.
 
-Today, startup imports shared token CSS, shared page defaults, then application CSS. The installed shared tokens name Inter as the preferred sans family, but the application’s appearance palette overrides this with a system sans stack. The appearance provider applies these app-local tokens through `ThemeRoot` in both themes. No Fontsource dependency currently delivers a typeface.
+Before the specimen, startup imported shared token CSS, shared page defaults, then application CSS. The application’s appearance palette overrode the shared Inter preference with a system sans stack in both themes. No Fontsource dependency delivered a typeface.
 
 Machine values already have a shared monospace/tabular rule; inline code also declares monospace separately. Neither explicitly disables identifier ligatures. The current screenshots establish the relevant hierarchy: compact navigation and status metadata, prominent balances, dense tables, long inspector identifiers, payment-review totals, and phone channel rows above fixed bottom navigation.
 
@@ -72,9 +72,9 @@ Fran reviews the specimen and explicitly names his choice. Only then apply that 
 
 - **Financial and identifier rules:** Preserve and reuse the existing shared machine-value rule. Ensure numeric table cells explicitly retain tabular figures and right alignment. Apply ligatures-off consistently to exact identifiers, including inline-code and inspector representations. Preserve full copy values and intentional list shortening.
 
-- **Delivery:** Self-host Fontsource WOFF2 assets on the application’s own origin; no external font CDN or runtime third-party requests. Ship only the selected sans family and Geist Mono. Initially include normal weights 400, 500, 600 and 700 to cover regular text, controls and hierarchy; include genuine 400 italic for existing italic UI wording. Remove unused faces after auditing actual rendered usage. Include glyph coverage for current English copy, German characters, locale punctuation, units and financial symbols.
+- **Delivery:** Self-host Fontsource WOFF2 assets on the application’s own origin; no external font CDN or runtime third-party requests. Ship only Instrument Sans and Geist Mono, each in Latin normal weights 400 and 500. Include glyph coverage for current English copy, German characters, locale punctuation, units and financial symbols.
 
-- **Preload:** Preload only the critical Latin regular sans and regular mono WOFF2 assets, using the exact built asset URLs and matching font-request attributes. Do not preload the entire weight/subset matrix or all four specimen families into the application.
+- **Preload:** Use the single [font preload](perf.md#implementation-decisions) for Instrument Sans Latin 400 normal WOFF2. Match the emitted `@font-face` URL and font-request attributes. Do not preload Geist Mono or secondary weights.
 
 - **Font display:** Use `font-display: optional` in the application rather than unconditional `swap`. A slow or failed download may leave that navigation on its fallback instead of causing a late reflow. Do not hide the application while waiting for fonts. Metric-adjusted fallback faces should be derived from the selected files and verified, not assigned guessed metrics. The specimen has a different purpose: load and verify each candidate before declaring its comparison ready, with an explicit loading/error state rather than flashing through an unlabelled fallback.
 
@@ -88,7 +88,7 @@ Fran reviews the specimen and explicitly names his choice. Only then apply that 
 
 - **Locale:** Reuse the existing locale configuration and platform formatting. Keep exact financial precision and existing amount formatting; do not introduce hand-written separators, date names or floating-point conversions to prepare specimen content.
 
-- **Open decision and default:** Fran’s UI-family pick remains unresolved. Geist is a candidate, not an approved default. Until Fran confirms, preserve the current application system sans and monospace stacks. After confirmation, update the app-local typography tokens and font delivery together.
+- **Application defaults:** Use Instrument Sans for UI text and Geist Mono for machine values. Keep the app-local typography tokens and font delivery in sync.
 
 - **Documentation basis:** Font delivery follows current Fontsource guidance on [specific-weight installation](https://fontsource.org/docs/getting-started/install), [critical preloads](https://fontsource.org/docs/getting-started/preload) and [font-display configuration](https://fontsource.org/docs/getting-started/display).
 
