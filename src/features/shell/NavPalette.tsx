@@ -135,7 +135,7 @@ export function NavPalette({ open, onOpenChange, recency }: NavPaletteProps) {
   return (
     <CommandPalette
       label="Go to"
-      placeholder="Go to or open a form"
+      placeholder="Find a command"
       emptyMessage="No matching destination"
       items={ranked}
       filter={createCommandFilter(items)}
