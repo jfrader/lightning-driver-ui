@@ -1,12 +1,14 @@
 import { useState, type FormEvent } from 'react';
 import { Flex } from '@jfrader/ui';
+import { useQuery } from '@tanstack/react-query';
+import { feeEstimatesQueryOptions } from '../../api/node-queries';
 import { FormTextField } from '../../components/FormTextField';
 import type { NodePolicy } from '../../api/types';
 import { msatToWireSat } from '../../lib/money';
 import { useDisplayUnit } from '../display/unit-context';
 import { AmountField, type AmountEntry } from '../forms/AmountField';
 import { createFieldError } from '../forms/create-errors';
-import { FeeRateField } from '../forms/FeeRateField';
+import { FeeRateInput } from '../forms/FeeRateField';
 import { ReviewSubmit } from '../forms/ReviewSubmit';
 import { checkAddress, checkAmount, checkFeeRate, rangeText, type Checked } from '../forms/validation';
 import { useSubmitOperation } from '../operations/use-submit-operation';
@@ -30,10 +32,21 @@ export function SendOnchainForm({ nodeId, policy }: SendOnchainFormProps) {
   const { unit } = useDisplayUnit();
   const [form, setForm] = useState<FormState>({ address: '', amount: { text: '', unit }, feeRate: '', submitted: false });
   const submit = useSubmitOperation(nodeId);
+  const estimates = useQuery(feeEstimatesQueryOptions(nodeId));
+  const normal = estimates.data?.normal;
+  const bounds = policy.fee_rate_sat_vbyte;
+  const reason = !normal ? 'Normal rate unavailable.'
+    : estimates.data?.stale || estimates.isError ? 'Normal estimate is stale.'
+    : !checkFeeRate(normal.fee_rate_sat_vbyte, bounds).ok ? 'Normal rate outside node limits.'
+    : null;
+  const defaultRate = reason ? undefined : normal;
+  const fallback = form.feeRate === '' ? defaultRate : undefined;
+  const hint = fallback ? `Default: Normal ${fallback.fee_rate_sat_vbyte} sat/vB. Choose or enter another rate.`
+    : reason && !estimates.isPending && !form.feeRate ? `${reason} Choose or enter a rate.` : undefined;
 
   const address = checkAddress(form.address);
   const amount = checkAmount(form.amount, { allowMsat: false, bounds: policy.send_onchain_sat, boundsUnit: 'sat' });
-  const feeRate = checkFeeRate(form.feeRate, policy.fee_rate_sat_vbyte);
+  const feeRate = checkFeeRate(fallback?.fee_rate_sat_vbyte ?? form.feeRate, bounds);
   const show = (check: Checked<unknown>) => (form.submitted && !check.ok ? check.error : undefined);
 
   const onSubmit = (event: FormEvent) => {
@@ -43,7 +56,7 @@ export function SendOnchainForm({ nodeId, policy }: SendOnchainFormProps) {
     submit.mutate({
       kind: 'send_onchain',
       params: { address: address.value, amount_sat: msatToWireSat(amount.value), fee_rate_sat_vbyte: feeRate.value.toString() },
-    });
+    }, fallback?.estimated_at);
   };
 
   return (
@@ -66,11 +79,13 @@ export function SendOnchainForm({ nodeId, policy }: SendOnchainFormProps) {
           error={show(amount) ?? createFieldError(submit.error, 'amount', FIELDS)}
           required
         />
-        <FeeRateField
-          nodeId={nodeId}
+        <FeeRateInput
+          estimates={estimates}
+          normalDefault={defaultRate}
+          hint={hint}
           value={form.feeRate}
           onChange={(value) => setForm((current) => ({ ...current, feeRate: value }))}
-          bounds={policy.fee_rate_sat_vbyte}
+          bounds={bounds}
           error={show(feeRate)}
         />
         <ReviewSubmit label="Review send" pending={submit.isPending} error={submit.error} nodeId={nodeId} fields={FIELDS} />

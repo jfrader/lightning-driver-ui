@@ -1,15 +1,14 @@
 import { Button, Flex } from '@jfrader/ui';
-import { Stale } from '../display/StateWord';
+import { Freshness } from '../../components/Freshness';
 import { Mono, Muted } from '../../components/text';
 import { LocalPending } from '../../components/PendingRegion';
 import { ErrorNotice } from '../../components/ErrorNotice';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 import { feeEstimatesQueryOptions } from '../../api/node-queries';
 import type { AmountBounds, FeeEstimates } from '../../api/types';
 import { ExactNumberField } from '../../components/ExactNumberField';
 import { wrappingControlText } from '../../components/control-styles';
 import { formatInteger, isWithin, parseWireDecimal } from '../../lib/money';
-import { formatClockTime } from '../../lib/time';
 import { useControlSize } from '../shell/use-shell-layout';
 
 const ESTIMATES = [
@@ -19,30 +18,34 @@ const ESTIMATES = [
 ] as const satisfies readonly { key: keyof FeeEstimates; label: string }[];
 
 interface FeeRateFieldProps {
-  nodeId: string;
   value: string;
   onChange: (value: string) => void;
   bounds: AmountBounds;
   error?: string;
 }
 
-/**
- * Whole sat/vB rate (§7.9). The node's estimates only fill the field; the field stays editable and
- * the rate is a request, not a fee quote. Estimates outside this node's limits cannot be picked.
- */
-export function FeeRateField({ nodeId, value, onChange, bounds, error }: FeeRateFieldProps) {
-  const size = useControlSize();
+export function FeeRateField({ nodeId, ...props }: FeeRateFieldProps & { nodeId: string }) {
   const estimates = useQuery(feeEstimatesQueryOptions(nodeId));
-  const reported = estimates.data ? ESTIMATES.filter(({ key }) => estimates.data[key] !== null) : [];
+  return <FeeRateInput {...props} estimates={estimates} />;
+}
+
+export function FeeRateInput({ estimates, value, onChange, bounds, error, normalDefault, hint }: FeeRateFieldProps & {
+  estimates: UseQueryResult<FeeEstimates>;
+  normalDefault?: FeeEstimates['normal'];
+  hint?: string;
+}) {
+  const size = useControlSize();
+  const { data } = estimates;
+  const reported = ESTIMATES.flatMap(({ key, label }) => {
+    const estimate = data?.[key];
+    return estimate ? [{ key, label, estimate, allowed: isWithin(parseWireDecimal(estimate.fee_rate_sat_vbyte), bounds) }] : [];
+  });
   return (
     <Flex direction="column" gap="sm">
       {estimates.isPending && <LocalPending label="Loading fee estimates…" />}
-      {estimates.data && reported.length > 0 && (
+      {reported.length > 0 && (
         <Flex wrap gap="sm" align="center">
-          {reported.map(({ key, label }) => {
-            const estimate = estimates.data[key];
-            if (!estimate) return null;
-            const allowed = isWithin(parseWireDecimal(estimate.fee_rate_sat_vbyte), bounds);
+          {reported.map(({ key, label, estimate, allowed }) => {
             const blocks = estimate.target_blocks === null ? '' : ` · ~${formatInteger(BigInt(estimate.target_blocks))} blocks`;
             return (
               <Button
@@ -60,20 +63,11 @@ export function FeeRateField({ nodeId, value, onChange, bounds, error }: FeeRate
           })}
         </Flex>
       )}
-      {estimates.data && (
+      {data && (
         <Flex wrap gap="sm" align="center">
-          {estimates.data.stale && <Stale />}
-          <Muted size="sm">
-            {reported.length === 0
-              ? 'No fee estimates reported.'
-              : estimates.data.observed_at === null
-                ? 'Fee estimate time not reported'
-                : `Fee estimates from ${formatClockTime(estimates.data.observed_at) ?? estimates.data.observed_at} UTC`}
-          </Muted>
-          {reported.some(({ key }) => {
-            const estimate = estimates.data[key];
-            return estimate !== null && !isWithin(parseWireDecimal(estimate.fee_rate_sat_vbyte), bounds);
-          }) && <Muted size="sm">Outside this node's fee-rate limits: disabled.</Muted>}
+          <Freshness observedAt={normalDefault?.estimated_at ?? data.observed_at} stale={data.stale || estimates.isError} />
+          {!reported.length && <Muted size="sm">No fee estimates reported.</Muted>}
+          {reported.some(({ allowed }) => !allowed) && <Muted size="sm">Outside this node's fee-rate limits: disabled.</Muted>}
         </Flex>
       )}
       {estimates.isError && <ErrorNotice error={estimates.error} onRetry={() => void estimates.refetch()} stale={!!estimates.data} />}
@@ -82,9 +76,9 @@ export function FeeRateField({ nodeId, value, onChange, bounds, error }: FeeRate
         label="Fee rate (sat/vB)"
         value={value}
         onValueChange={onChange}
-        description={`Allowed: ${bounds.min}–${bounds.max} sat/vB`}
+        description={`${hint ? `${hint} ` : ''}Allowed: ${bounds.min}–${bounds.max} sat/vB`}
         error={error}
-        required
+        required={!normalDefault}
       />
     </Flex>
   );
