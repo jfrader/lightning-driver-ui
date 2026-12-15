@@ -88,5 +88,7 @@ describe('sign-in problems (screens spec §6.3)', () => {
   it('leaves anything unlisted to the error block', () => {
     expect(signInProblem(apiError('internal_error', null, 500), 'passkey').kind).toBe('server');
     expect(signInProblem(new TransportError('network'), 'nostr').kind).toBe('server');
+    expect(signInProblem(apiError('internal_error', null, 500), 'password').kind).toBe('server');
+    expect(signInProblem(new TransportError('network'), 'password').kind).toBe('server');
   });
 });

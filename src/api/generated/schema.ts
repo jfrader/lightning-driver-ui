@@ -95,7 +95,7 @@ export interface paths {
         };
         /**
          * Create or refresh anonymous preauthentication context
-         * @description Allowed without login or CSRF. Validate Host against configured public origin; reject cross-site Fetch Metadata and mismatched Origin when supplied. No CORS. Sets opaque preauth cookie and returns its CSRF token. Bounded lifetime/rate. Never grants enrollment by itself.
+         * @description Allowed without login or CSRF. Validate Host against configured public origin; reject cross-site Fetch Metadata and mismatched Origin when supplied. No CORS. Sets opaque preauth cookie and returns its CSRF token. Before context rotation or database access, admits at most api.limits.login_attempts_per_minute requests per client identity in a rolling 60-second window, in a separate bootstrap bucket from ceremony starts. At most 256 active identity buckets; new identities are rejected when full. Rejections return 429 rate_limited with Retry-After: 60 and do not rotate cookies. Context lifetime is api.limits.preauth_seconds. Never grants enrollment by itself.
          */
         get: operations["getAuthBootstrap"];
         put?: never;
@@ -132,7 +132,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Consumes the server-held challenge once. Verifies library authentication result with user verification. Rotates into a new authenticated session, invalidates preauth state and returns a new CSRF token. No password fallback. */
+        /** @description Consumes the server-held challenge once. Verifies library authentication result with user verification. Rotates into a new authenticated session, invalidates preauth state and returns a new CSRF token. */
         post: operations["finishLogin"];
         delete?: never;
         options?: never;
@@ -688,6 +688,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Verifies the operator password with Argon2id, rotates the preauth context into an authenticated session and returns a new CSRF token. Passwords are never logged or echoed. */
+        post: operations["passwordLogin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -838,12 +855,13 @@ export interface components {
             /** Format: uri */
             public_origin: string;
             rp_id: string;
+            password_login_available: boolean;
         };
         Session: {
             /** @constant */
             authenticated: true;
             /** @enum {string} */
-            auth_method: "passkey" | "nostr";
+            auth_method: "passkey" | "nostr" | "password";
             nostr_pubkey?: components["schemas"]["Hash32"];
             csrf_token: string;
             /** Format: date-time */
@@ -1634,6 +1652,9 @@ export interface components {
         };
         /** Format: date-time */
         Timestamp: string;
+        PasswordLogin: {
+            password: string;
+        };
     };
     responses: {
         /** @description Safe JSON error. 400 malformed/cursor; 401 session; 403 csrf/origin/read_only; 404 resource; 409 idempotency/resource/auth/review conflict; 410 cursor expired; 415 content type; 422 invalid amount/invoice/address/policy; 429 throttled; 502 upstream schema; 503 offline/config/storage. A known potentially dispatched action is returned as Operation, not advertised retryable. */
@@ -1916,6 +1937,7 @@ export interface operations {
                     "application/json": components["schemas"]["AuthBootstrap"];
                 };
             };
+            429: components["responses"]["SafeError"];
             default: components["responses"]["SafeError"];
         };
     };
@@ -2769,6 +2791,28 @@ export interface operations {
                     "application/json": components["schemas"]["WatchtowerTowerDetail"];
                 };
             };
+            default: components["responses"]["SafeError"];
+        };
+    };
+    passwordLogin: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Browser-supplied exact public HTTPS origin; reject missing/null/mismatch on non-GET. Do not set manually in browser fetch. */
+                Origin: components["parameters"]["Origin"];
+                /** @description Token from preauth bootstrap for anonymous ceremonies, authenticated session for all other non-GET. Rotate on login; constant-time library comparison. */
+                "X-CSRF-Token": components["parameters"]["Csrf"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasswordLogin"];
+            };
+        };
+        responses: {
+            200: components["responses"]["Session"];
             default: components["responses"]["SafeError"];
         };
     };

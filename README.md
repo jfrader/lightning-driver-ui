@@ -8,8 +8,9 @@ nodes come from the backend's configuration.
 The backend is the Rust API server: it holds the node credentials, enforces each node's policy and
 performs every node action. The browser only talks to `/api/v1` on its own origin.
 
-Sign in with a passkey, or with a Nostr key through a NIP-07 extension. The app is Vite, TanStack
-Router and TanStack Query on [@jfrader/ui](https://ui.jfrader.com) and @jfrader/tokens.
+Sign in with a passkey, a Nostr key through a NIP-07 extension, or an operator password. The app is
+Vite, TanStack Router and TanStack Query on [@jfrader/ui](https://ui.jfrader.com) and
+@jfrader/tokens.
 
 ![Node overview, channel inspection and invoice review in Lightning Driver UI](docs/screenshots/walkthrough.webp)
 
@@ -159,8 +160,15 @@ other numerals) stays as typed and is rejected. Amounts are displayed with the b
 
 - Passkey ceremonies in `npm run test:browser` use a stubbed helper. The opt-in `test:e2e:passkey`
   runs a real WebAuthn round-trip against the backend with Chromium's virtual authenticator.
+- Password sign-in uses the backend's Argon2id hash and creates a session whose
+  `auth_method` is `password`. Passkey step-up for sensitive operations is unavailable
+  to a password session; the API's `reauth.mode = "recent"` approves operations during
+  the configured window, otherwise the app asks the operator to sign in again.
 - Nostr sign-in uses a NIP-07 browser extension. NIP-46 remote signing and mobile bunkers are not
   implemented; the login page shows `No Nostr extension found.` when the browser has none.
+- CLN on-chain rows report txid, block, outputs and confirmations when the CLN tip reconciles.
+  CLN's `listtransactions` does not expose wallet net, direction, fee or block time, so those
+  stay `Direction unknown` / `Not reported`; there is no wallet-net amount to show.
 - A Bitcoin Core node is read-only in this UI: chain, peers, mempool and storage. There are no wallet
   balances, peer controls or operations.
 - A node that serves as a watchtower reports its identity, listeners and URIs. LND exposes no client,

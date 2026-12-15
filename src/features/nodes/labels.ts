@@ -125,8 +125,12 @@ export function accessLabel(node: NodeSummary): string {
   return node.kind === 'bitcoin' ? 'Monitor only' : node.read_only ? 'Read-only' : 'Writable';
 }
 
-/** The confirmation policy as the session meets it: with its passkey or its Nostr key. */
+/** The confirmation policy for the current sign-in method. */
 export const REAUTH_LABEL: Record<AuthMethod, Record<PublicPolicy['reauth']['mode'], string>> = {
+  password: {
+    every_operation: 'Password sessions cannot approve payments',
+    recent: 'Recent password sign-in required',
+  },
   passkey: {
     every_operation: 'Passkey for every payment',
     recent: 'Passkey if not used recently',

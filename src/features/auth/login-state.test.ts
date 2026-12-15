@@ -3,26 +3,28 @@ import { fixture } from '../../test/fixtures';
 import { loginState, type BrowserMethods } from './login-state';
 
 interface Host {
+  password?: boolean;
   passkeys?: boolean;
   nostr?: boolean;
   enrollment?: boolean;
 }
 
-const bootstrap = ({ passkeys = false, nostr = false, enrollment = false }: Host) => ({
+const bootstrap = ({ passkeys = false, nostr = false, password = false, enrollment = false }: Host) => ({
   isError: false,
   data: {
     ...fixture('bootstrap'),
-    login_available: passkeys || nostr,
+    login_available: passkeys || nostr || password,
+    password_login_available: password,
     passkey_login_available: passkeys,
     nostr_login_available: nostr,
     enrollment_available: enrollment,
   },
 });
 
-const both: BrowserMethods = { passkey: true, nostr: true };
-const webauthnOnly: BrowserMethods = { passkey: true, nostr: false };
-const extensionOnly: BrowserMethods = { passkey: false, nostr: true };
-const neither: BrowserMethods = { passkey: false, nostr: false };
+const both: BrowserMethods = { passkey: true, nostr: true, password: true };
+const webauthnOnly: BrowserMethods = { passkey: true, nostr: false, password: true };
+const extensionOnly: BrowserMethods = { passkey: false, nostr: true, password: true };
+const neither: BrowserMethods = { passkey: false, nostr: false, password: true };
 
 describe('login state (screens spec §6.1)', () => {
   it('is L0 while the bootstrap loads and L5 when it fails, whatever the browser', () => {
@@ -63,7 +65,16 @@ describe('login state (screens spec §6.1)', () => {
     [{ nostr: true }, webauthnOnly, { kind: 'unsupported', missing: ['nostr'] }],
     [{ passkeys: true, nostr: true }, neither, { kind: 'unsupported', missing: ['passkey', 'nostr'] }],
   ] as const)('sign-in: host %j, browser %j → %j', (host, browser, state) => {
-    expect(loginState({ browser, bootstrap: bootstrap(host), enrolling: false })).toEqual(state);
+    expect(loginState({ browser, bootstrap: bootstrap(host), enrolling: false })).toEqual(
+      state.kind === 'sign_in' ? { ...state, password: false } : state,
+    );
+  });
+
+  it.each([
+    [{ password: true }, neither, { kind: 'sign_in', password: true, passkey: false, nostr: false }],
+    [{ password: true, passkeys: true }, both, { kind: 'sign_in', password: true, passkey: true, nostr: false }],
+  ] as const)('offers password independently of browser capabilities: %j', (host, browser, expected) => {
+    expect(loginState({ browser, bootstrap: bootstrap(host), enrolling: false })).toEqual(expected);
   });
 
   it.each([

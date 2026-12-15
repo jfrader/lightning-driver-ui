@@ -1,14 +1,11 @@
 import type { Page, Route } from '@playwright/test';
 import type { EventTemplate } from 'nostr-tools/pure';
-import examples from '../../contract/examples.v1.json' with { type: 'json' };
+import { fixture, type Fixtures } from '../../src/test/fixtures';
 import { SYNTHETIC_NOSTR_PUBKEY, SYNTHETIC_NPUB, isSignedTemplate } from './nostr-signer';
 import { BROWSER_ORIGIN } from '../../playwright.config';
 import { currentSession } from '../../src/test/sessions';
 
-type Fixtures = (typeof examples)['fixtures'];
-/** A frozen contract fixture, cloned so a test may modify it. */
-export const fixture = <T extends keyof Fixtures>(name: T): Fixtures[T]['value'] =>
-  structuredClone(examples.fixtures[name].value);
+export { fixture };
 
 /** Inside the fixtures' review window (reviews expire 12:05Z). */
 export const FIXTURE_NOW = new Date('2026-10-21T12:01:00Z');

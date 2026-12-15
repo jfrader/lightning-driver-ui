@@ -104,7 +104,9 @@ const CONFIRM_VERB: Record<OperationKind, string> = {
   send_onchain: 'Send',
 };
 
-const STEP_UP_NAME: Record<AuthMethod, string> = { passkey: 'passkey', nostr: 'Nostr' };
+const STEP_UP_NAME: Record<AuthMethod, string> = { passkey: 'passkey', nostr: 'Nostr', password: 'password' };
+
+export const PASSWORD_APPROVAL_REQUIRES_SIGN_IN = 'Sign in again to approve this operation.';
 
 /** A sensitive review's action names the step-up it starts: "Pay with passkey", "Pay with Nostr". */
 export function confirmLabel(operation: Operation, method: AuthMethod): string {
