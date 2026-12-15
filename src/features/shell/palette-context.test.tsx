@@ -5,6 +5,7 @@ import { peersQueryOptions } from '../../api/node-queries';
 import { setWideLayout } from '../../test/environment';
 import { fixture } from '../../test/fixtures';
 import { mockJournal, operation } from '../../test/operation-journal';
+import { openTechnicalDetails } from '../../test/queries';
 import { renderApp } from '../../test/render-app';
 import { api, bitcoinNode, readOnlyNode, server } from '../../test/server';
 
@@ -15,6 +16,42 @@ const disconnect = /^Disconnect peer 03444444…444444/;
 const other = { ...peer, pubkey: `02${'a'.repeat(64)}` };
 
 beforeEach(() => setWideLayout(true));
+
+function mockUnknownPeer() {
+  const page = fixture('channels_page');
+  const items = [{ ...channel, peer_pubkey: null }];
+  server.use(http.get(api('/nodes/:nodeId/channels'), () => HttpResponse.json({ ...page, items })));
+}
+
+it('shows an unknown peer in the row and inspector and disables the contextual close command', async () => {
+  mockUnknownPeer();
+  const view = renderApp('/nodes/lnd-lab/channels');
+  const row = await screen.findByText('Unknown peer');
+  await view.user.click(row);
+  const close = await screen.findByRole('button', { name: 'Close channel' });
+  expect(close).toBeDisabled();
+  expect(close).toHaveAccessibleDescription('Cannot review a close with an unknown peer.');
+  const inspector = within(screen.getByRole('complementary', { name: 'Selected channel' }));
+  expect(inspector.getAllByText('Unknown peer')[0]).toBeVisible();
+  await openTechnicalDetails(view.user);
+  expect(inspector.getAllByText('Unknown peer')).toHaveLength(2);
+  expect(screen.queryByRole('button', { name: /Copy peer/i })).toBeNull();
+  await view.user.keyboard('{Control>}k{/Control}');
+  await view.user.type(await screen.findByRole('combobox', { name: 'Go to' }), channel.id);
+  const option = screen.getByRole('option', { name: /^Close channel/ });
+  expect(option).toHaveAttribute('aria-disabled', 'true');
+  expect(option).toHaveTextContent('Cannot review a close with an unknown peer.');
+  await view.user.keyboard('{Enter}');
+  expect(view.router.state.location.pathname).toBe('/nodes/lnd-lab/channels');
+});
+
+it('blocks direct close links when the channel lookup reports no peer', async () => {
+  mockUnknownPeer();
+  renderApp(`/nodes/lnd-lab/channels/${channel.id}/close`);
+  const form = within(await screen.findByRole('dialog', { name: 'Close channel' }));
+  await form.findByText('Cannot review a close with an unknown peer.');
+  expect(form.queryByRole('button', { name: 'Review close' })).toBeNull();
+});
 
 it('opens the named close workflow by keyboard and preserves the inspected page through explicit review', async () => {
   const calls = mockJournal({ created: operation('close_channel') });

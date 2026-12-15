@@ -3,7 +3,7 @@ import { useMatches, useRouter } from '@tanstack/react-router';
 import { channelsQueryOptions, peersQueryOptions } from '../../api/node-queries';
 import type { NodeSummary } from '../../api/types';
 import { useCachedQueryData } from '../../api/use-cached-query-data';
-import { isClosable } from '../channels/is-closable';
+import { hasKnownPeer, isClosableState, UNKNOWN_PEER_REASON } from '../channels/is-closable';
 import { channelName } from '../channels/labels';
 import { shortForm } from '../display/short-form';
 
@@ -26,11 +26,12 @@ export function useInspectorCommand(node: NodeSummary | null) {
   // A cache update or navigation can precede React committing the new option list.
   const href = router.state.location.href;
   const current = () => router.latestLocation.href === href;
-  if (channelKey && channel && isClosable(channel)) {
+  if (channelKey && channel && isClosableState(channel)) {
     return {
       capability: 'close_channel',
       label: `Close channel ${channelName(channel)}…`,
-      keywords: `${channel.id} ${channel.peer_pubkey}`,
+      keywords: hasKnownPeer(channel) ? `${channel.id} ${channel.peer_pubkey}` : channel.id,
+      disabledReason: hasKnownPeer(channel) ? null : UNKNOWN_PEER_REASON,
       to: '/nodes/$nodeId/channels/$channelId/close',
       params: { channelId: channel.id },
       current: () => current() && client.getQueryData(channelKey) === channelPage,

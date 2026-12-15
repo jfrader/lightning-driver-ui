@@ -83,10 +83,11 @@ export function NavPalette({ open, onOpenChange, recency }: NavPaletteProps) {
     for (const form of forms.filter(
       (form) => node.kind === 'lightning' && surfacesFor(node).includes(ACTION_SURFACES[form.capability]),
     )) {
-      const reason = capabilityBlock(node, form.capability);
+      const block = capabilityBlock(node, form.capability);
+      const reason = block ? capabilityReasonText(block, node) : 'disabledReason' in form ? form.disabledReason : null;
       items.push({
         value: `form-${form.capability}`,
-        label: reason ? `${form.label} ${capabilityReasonText(reason, node)}` : form.label,
+        label: reason ? `${form.label} ${reason}` : form.label,
         group: 'Open form',
         keywords: form.keywords,
         disabled: reason !== null,

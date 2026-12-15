@@ -16,13 +16,12 @@ import { TextLink } from '../../components/TextLink';
 import { VisuallyHidden } from '../../components/VisuallyHidden';
 import { TABLE_QUERY } from '../../config';
 import { useMediaQuery } from '../../lib/use-media-query';
-import { ShortIdentifier } from '../display/Identifier';
 import { ShareKey } from '../display/ShareKey';
 import { labelsOf } from '../display/state-labels';
 import { CapabilityAction } from '../nodes/CapabilityAction';
 import { useCurrentNode } from '../nodes/use-current-node';
 import { useControlSize } from '../shell/use-shell-layout';
-import { ChannelLiquidityCell, ChannelStateCell } from './ChannelCells';
+import { ChannelLiquidityCell, ChannelPeer, ChannelStateCell } from './ChannelCells';
 import { CHANNEL_STATE, channelName } from './labels';
 import { LIQUIDITY_PARTS } from './liquidity';
 
@@ -46,7 +45,7 @@ function identity(channel: Channel) {
     >
       <VisuallyHidden>Open channel </VisuallyHidden>
       <Mono size="sm">{channelName(channel)}</Mono>
-      <ShortIdentifier value={channel.peer_pubkey} />
+      <ChannelPeer channel={channel} />
     </TextLink>
   );
 }
