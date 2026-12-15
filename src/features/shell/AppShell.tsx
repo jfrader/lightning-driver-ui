@@ -134,7 +134,20 @@ const PhoneHeader = styled.header(({ theme }) => ({
   '& > :first-child + div > button': { maxInlineSize: '6em', fontSize: theme.textSize.sm },
 }));
 
-const bottomClearance = `calc(${TAB_BAR_HEIGHT} + ${TAB_BAR_CLEARANCE} + env(safe-area-inset-bottom))`;
+const tabs = `var(--phone-tabs, calc(${TAB_BAR_HEIGHT} + env(safe-area-inset-bottom)))`;
+const bottomClearance = `calc(max(${tabs}, var(--keyboard-inset, 0px)) + ${TAB_BAR_CLEARANCE})`;
+
+const PhonePage = styled.div(({ theme }) => ({
+  '&:has([data-record-sheet])': {
+    '--record-space': `calc(100dvh - ${tabs})`,
+    '--record-sheet': 'calc(var(--record-space) * 0.55)',
+    '--record-list': 'calc(var(--record-space) - var(--record-sheet))',
+    blockSize: 'var(--record-list)',
+    overflowY: 'auto',
+    '& main': { paddingBlockEnd: theme.space[4] },
+    '--focus-clearance': theme.space[3],
+  },
+}));
 
 const PhoneMain = styled.main(({ theme }) => ({
   boxSizing: 'border-box',
@@ -144,7 +157,7 @@ const PhoneMain = styled.main(({ theme }) => ({
   paddingBlockEnd: bottomClearance,
   '&:focus': { outline: 'none' },
   '& :is(a, button, input, select, textarea, [tabindex])': {
-    scrollMarginBlockEnd: bottomClearance,
+    scrollMarginBlockEnd: `var(--focus-clearance, ${bottomClearance})`,
   },
 }));
 
@@ -203,24 +216,16 @@ export function AppShell() {
             </Workspace>
           </Desktop>
         ) : (
-          <>
+          <PhonePage>
             <PhoneHeader>
               <NodeChooser />
               <Suspense fallback={null}><NodeMoneyActions /></Suspense>
             </PhoneHeader>
-            <PhoneMain
-              id={CONTENT_ID}
-              tabIndex={-1}
-              onFocus={(event) => {
-                if (event.target !== event.currentTarget && event.target.matches(':focus-visible')) {
-                  event.target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-                }
-              }}
-            >
+            <PhoneMain id={CONTENT_ID} tabIndex={-1}>
               {content}
             </PhoneMain>
             <PhoneTabs />
-          </>
+          </PhonePage>
         )}
         <Suspense fallback={null}>
           {palette.open && <NavPalette open onOpenChange={palette.setOpen} recency={palette.recency} />}

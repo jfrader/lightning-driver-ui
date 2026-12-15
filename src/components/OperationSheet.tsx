@@ -69,7 +69,7 @@ export function OperationSheet({ title, hasReview, busy, onClose, onDiscard, chi
               {hasReview ? 'Discard review' : 'Close'}
             </Button>
           </Surface.Header>
-          <Surface.Body>{children}</Surface.Body>
+          <Surface.Body sx={desktop ? undefined : { scrollPaddingBlock: theme.space[4] }}>{children}</Surface.Body>
         </Surface.Panel>
       </Surface.Content>
     </Surface>, document.querySelector('[data-ui~="theme-root"]') ?? document.body
