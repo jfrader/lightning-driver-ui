@@ -3,6 +3,7 @@ import { http, HttpResponse } from 'msw';
 import { expect, it } from 'vitest';
 import { nodeQueryOptions } from '../../api/node-queries';
 import { ACTIVITY_LIMIT } from '../../config';
+import { formatDateTime, formatDetailTime } from '../../lib/time';
 import { fixture } from '../../test/fixtures';
 import { withinSection } from '../../test/queries';
 import { renderApp } from '../../test/render-app';
@@ -69,7 +70,7 @@ it('bounds each source before merging, orders ties by source and ID, and labels 
   }
 });
 
-it('keeps an evicted focused record until the reader accepts the new sample', async () => {
+it('retains the focused payment with its label and localized times until the reader accepts the new sample', async () => {
   const { queryClient, user } = renderApp(root);
   const region = await withinSection('Recent activity');
   await region.findByText(/^Occurred /);
@@ -84,6 +85,17 @@ it('keeps an evicted focused record until the reader accepts the new sample', as
   });
   const accept = await region.findByRole('button', { name: 'New activity' });
   expect(link).toHaveFocus();
+  const [transaction, retained] = feed.getAllByRole('listitem');
+  expect(transaction).toHaveTextContent(/^On-chain transaction/);
+  expect(retained).toHaveTextContent(/^Payment completed/);
+  expect(retained).toHaveTextContent('Succeeded');
+  expect(retained).toHaveTextContent('2,500 sat');
+  expect(retained).not.toHaveTextContent(payment.completed_at);
+  expect(retained).toHaveTextContent(String(formatDateTime(payment.completed_at)));
+  expect(retained).toHaveTextContent(String(formatDetailTime(payment.completed_at)));
+  const identifier = within(retained).getByText(payment.payment_hash);
+  expect(identifier.closest('small')).toHaveTextContent(`ID ${payment.payment_hash}`);
+  expect(identifier.closest('small')).not.toHaveStyle({ position: 'absolute' });
   expect(feed.queryByText(new RegExp(hash(1)))).toBeNull();
   await user.click(accept);
   expect(feed.getByRole('link', { name: new RegExp(hash(1)) })).toBeVisible();
