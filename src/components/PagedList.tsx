@@ -1,10 +1,10 @@
-import type { ComponentProps } from 'react';
+import { createContext, useContext, useState, type ComponentProps } from 'react';
 import { Alert, Button, EmptyState, Flex } from '@jfrader/ui';
 import type { UseQueryResult } from '@tanstack/react-query';
 import { errorCode } from '../api/errors';
 import type { PageMeta } from '../api/types';
 import { ErrorNotice } from './ErrorNotice';
-import { ListPager } from './ListPager';
+import { Freshness } from './Freshness';
 import { PendingRegion } from './PendingRegion';
 import { ResourceList } from './ResourceList';
 import { useControlSize } from '../features/shell/use-shell-layout';
@@ -19,26 +19,44 @@ interface PagedListProps<T> extends ListProps<T> {
   onCursor: (cursor: string | undefined) => void;
 }
 
+// The retained snapshot keeps its old props; its pager needs the live request state.
+const ListPending = createContext(false);
+
 /** Loading, error, expired-cursor, empty and populated states of one node list snapshot. */
 export function PagedList<T>({ identity, ...props }: PagedListProps<T>) {
+  const { isPending, isFetching } = props.query;
   return (
-    <PendingRegion mode="local" identity={identity} pending={props.query.isPending} refreshing={props.query.isFetching} label={`Loading ${props.caption.toLowerCase()}…`}>
-      {!props.query.isPending && <ListSnapshot {...props} />}
-    </PendingRegion>
+    <ListPending value={isPending}>
+      <PendingRegion mode="local" identity={identity} pending={isPending} refreshing={isFetching} label={`Loading ${props.caption.toLowerCase()}…`}>
+        {!isPending && <ListSnapshot key={props.cursor} {...props} />}
+      </PendingRegion>
+    </ListPending>
   );
 }
 
 function ListSnapshot<T>({ query, emptyTitle, cursor, onCursor, ...list }: Omit<PagedListProps<T>, 'identity'>) {
   const size = useControlSize();
+  const pending = useContext(ListPending);
+  const [requested, setRequested] = useState(false);
+  const disabled = pending || requested;
+  const pageButton = (label: string, target?: string) => (
+    <Button
+      size={size}
+      variant="outline"
+      disabled={disabled}
+      aria-disabled={disabled}
+      sx={disabled && { borderStyle: 'dashed' }}
+      onClick={() => {
+        setRequested(true);
+        onCursor(target);
+      }}
+    >
+      {label}
+    </Button>
+  );
   if (query.isError) {
     if (errorCode(query.error) === 'cursor_expired') {
-      return (
-        <Alert tone="info" title="This list expired">
-          <Button size={size} variant="outline" onClick={() => onCursor(undefined)}>
-            Load first page
-          </Button>
-        </Alert>
-      );
+      return <Alert tone="info" title="This list expired">{pageButton('Load first page')}</Alert>;
     }
     if (!query.data) return <ErrorNotice error={query.error} onRetry={() => void query.refetch()} />;
   }
@@ -52,7 +70,14 @@ function ListSnapshot<T>({ query, emptyTitle, cursor, onCursor, ...list }: Omit<
       ) : (
         <ResourceList<T> {...list} rows={page.items} />
       )}
-      <ListPager page={page} onFirstPage={cursor ? () => onCursor(undefined) : null} onNextPage={onCursor} />
+      {page.truncated && <Alert tone="warning" title="List is incomplete" />}
+      <Flex wrap gap="sm" align="center" justify="between">
+        <Freshness observedAt={page.observed_at} stale={page.stale} />
+        <Flex wrap gap="sm">
+          {cursor && pageButton('First page')}
+          {page.next_cursor !== null && pageButton('Next page', page.next_cursor)}
+        </Flex>
+      </Flex>
     </Flex>
   );
 }

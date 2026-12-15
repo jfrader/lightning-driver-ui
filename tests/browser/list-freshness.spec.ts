@@ -109,10 +109,22 @@ for (const { theme, expired } of ['dark', 'light'].flatMap(theme => [false, true
       return color;
     }, vars.color.borderStrong);
     await expect(marker).not.toHaveCSS('background-color', mutedChrome);
-    await page.getByRole('button', { name: 'Next page' }).dblclick();
+    const next = page.getByRole('button', { name: 'Next page' });
+    if (expired) await next.dblclick();
+    else await next.press('Enter');
     await expect.poll(() => nextReads).toBe(1);
     const retained = region.locator('[data-retained="true"]');
     await expect(retained).toHaveAttribute('inert', '');
+    const blocked = retained.locator('button').filter({ hasText: 'Next page' });
+    await expect(blocked).toBeVisible();
+    await expect(blocked).toHaveAttribute('aria-disabled', 'true');
+    expect(await blocked.evaluate(button => button.matches(':disabled'))).toBe(true);
+    await blocked.click({ force: true });
+    await blocked.evaluate(button => button.focus());
+    await expect(blocked).not.toBeFocused();
+    await page.keyboard.press('Enter');
+    expect(await blocked.evaluate(button => button.matches(':hover, :focus-visible'))).toBe(false);
+    await expect(blocked).toHaveCSS('border-style', 'dashed');
     await expect(retained.getByText(/^Observed /)).toHaveAttribute('title', observed!);
     const surfaces = await retained.evaluate(measureSnapshot);
     expect(surfaces.map(surface => surface.text)).toEqual(expect.arrayContaining(['Succeeded', expect.stringMatching(/^Observed /)]));
@@ -163,6 +175,13 @@ for (const { theme, expired } of ['dark', 'light'].flatMap(theme => [false, true
     await expect(loading).toHaveCount(0);
     await expect(marker).toBeVisible();
     await expect(marker).not.toHaveCSS('outline-style', 'dashed');
+    if (!expired) {
+      const first = page.getByRole('button', { name: 'First page', exact: true });
+      await expect(first).toBeEnabled();
+      await first.press('Enter');
+      await expect(oldRow).toBeVisible();
+      await expect(next).toBeEnabled();
+    }
   });
 }
 
