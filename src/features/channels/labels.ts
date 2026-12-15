@@ -11,14 +11,11 @@ export const CHANNEL_STATE: Record<ChannelState, StateLabel> = {
 };
 
 /** A channel's short name: short channel id, truncated funding outpoint, or truncated channel id. */
-export function channelName(channel: Channel): string {
-  if (channel.short_channel_id) return channel.short_channel_id;
-  if (channel.funding_outpoint) {
-    const [txid, index] = channel.funding_outpoint.split(':');
-    return `${txid.slice(0, 8)}…:${index ?? '0'}`;
-  }
-  const { id } = channel;
-  return id.length <= 18 ? id : `${id.slice(0, 8)}…${id.slice(-6)}`;
+export function channelName({ short_channel_id, funding_outpoint, id }: Channel): string {
+  if (short_channel_id) return short_channel_id;
+  if (!funding_outpoint && id.length <= 18) return id;
+  const value = funding_outpoint ?? id;
+  return `${value.slice(0, 8)}…${value.slice(funding_outpoint ? value.indexOf(':') : -6)}`;
 }
 
 export const CLOSE_TYPE: Record<NonNullable<Channel['close_type']>, string> = {

@@ -1,4 +1,4 @@
-import { act, screen, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import { HttpResponse, http } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
 import { nodeKeys } from '../../api/node-queries';
@@ -267,9 +267,64 @@ describe('close channel form', () => {
     expect(calls.creates[0]?.body).toEqual({ kind: 'close_channel', params: { channel_id: CHANNEL.id, fee_rate_sat_vbyte: '2' } });
   });
 
-  it('refuses a channel that is not on the node list', async () => {
+  it('finds a filtered-only channel without inheriting the list state or cursor', async () => {
+    const page = fixture('channels_page');
+    server.use(http.get(api('/nodes/lnd-lab/channels'), ({ request }) => {
+      const query = new URL(request.url).searchParams;
+      const state = query.get('state');
+      if (state === CHANNEL.state) {
+        return HttpResponse.json(query.get('cursor') === 'active-next' ? page : { ...page, items: [], next_cursor: 'active-next' });
+      }
+      return HttpResponse.json({ ...page, items: [], truncated: !state && !query.has('cursor') });
+    }));
+    renderApp(`/nodes/lnd-lab/channels/${CHANNEL.id}/close?state=closed&cursor=closed-next`);
+    expect(await screen.findByRole('button', { name: 'Review close' })).toBeEnabled();
+  });
+
+  it('keeps an incomplete snapshot distinct from absence', async () => {
+    server.use(http.get(api('/nodes/lnd-lab/channels'), () =>
+      HttpResponse.json({ ...fixture('channels_page'), items: [], truncated: true })));
+    renderApp('/nodes/lnd-lab/channels/unknown/close');
+    expect(await screen.findByText('The channel list is incomplete.')).toBeInTheDocument();
+    expect(screen.queryByLabelText(/^Fee rate/)).not.toBeInTheDocument();
+  });
+
+  it('keeps loading through the last page and retries a cursor error from the start', async () => {
+    let release!: () => void;
+    const pending = new Promise<void>(resolve => { release = resolve; });
+    const page = fixture('channels_page');
+    let requested = false;
+    let expired = false;
+    server.use(http.get(api('/nodes/lnd-lab/channels'), async ({ request }) => {
+      if (!new URL(request.url).searchParams.has('cursor')) {
+        return HttpResponse.json(expired ? page : { ...page, items: [], next_cursor: 'next' });
+      }
+      requested = true;
+      await pending;
+      expired = true;
+      return HttpResponse.json(safeError('cursor_expired', 'Snapshot expired.'), { status: 410 });
+    }));
+    const { user } = renderApp(`/nodes/lnd-lab/channels/${CHANNEL.id}/close`);
+    const form = within(await screen.findByRole('dialog'));
+    await waitFor(() => expect(requested).toBe(true));
+    expect(form.getByTestId('local-region').querySelector('[aria-busy="true"]')).toBeInTheDocument();
+    release();
+    await form.findByText('Snapshot expired.');
+    expect(form.queryByText(/not on this node/)).not.toBeInTheDocument();
+    await user.click(form.getByRole('button', { name: 'Try again' }));
+    expect(await form.findByRole('button', { name: 'Review close' })).toBeEnabled();
+  });
+
+  it('refuses a channel only after exhausting the node list', async () => {
+    let lastPage = false;
+    server.use(http.get(api('/nodes/lnd-lab/channels'), ({ request }) => {
+      const page = fixture('channels_page');
+      lastPage = new URL(request.url).searchParams.get('cursor') === 'last';
+      return HttpResponse.json(lastPage ? page : { ...page, items: [], next_cursor: 'last' });
+    }));
     renderApp('/nodes/lnd-lab/channels/no-such-channel/close');
     expect(await screen.findByText("This channel is not on this node's channel list.")).toBeInTheDocument();
+    expect(lastPage).toBe(true);
     expect(screen.queryByLabelText(/^Fee rate/)).not.toBeInTheDocument();
   });
 });
