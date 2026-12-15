@@ -13,10 +13,16 @@ test('a blank send rate reviews the Normal default with its age and no quoted to
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel(/^Address/).fill('SYNTHETIC_REGTEST_ADDRESS_NOT_SENDABLE');
   await dialog.getByLabel(/^Amount \(sat\)/).fill('10000');
-  await expect(dialog.getByLabel(/^Fee rate/)).toHaveValue('');
+  const rate = dialog.getByLabel(/^Fee rate/);
+  await expect(rate).toHaveValue('');
+  await expect(rate).toHaveAccessibleDescription(/^Default: Normal 2 sat\/vB\..*Allowed: 1–100 sat\/vB$/);
   await expect(dialog.getByText(/Default: Normal 2 sat\/vB/)).toBeVisible();
   const age = dialog.getByText(/^Observed .* ago$/);
   await expect(age).toBeVisible();
+  for (const tier of ['Economy', 'Normal', 'Priority']) {
+    const preset = dialog.getByRole('button', { name: new RegExp(`^${tier}`) });
+    await expect(preset).toHaveAccessibleDescription(`Fee estimates ${await age.innerText()}`);
+  }
   await expectNoHorizontalOverflow(page);
   await dialog.getByRole('button', { name: 'Review send' }).click();
   await expect(dialog.getByText('Normal default')).toBeVisible();

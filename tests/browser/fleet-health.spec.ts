@@ -15,7 +15,10 @@ test('fleet exposes observation and check separately on hover and focus, with ca
   await expect(fleet).toContainText('Showing 1 of 1 loaded · More pages');
   await expect(fleet).toContainText('Offline');
   await expect(fleet).not.toContainText(/uptime|availability|since|%/i);
-  await expect(fleet.locator(`time[datetime="${node.status.observed_at}"]`)).toBeVisible();
+  const observation = fleet.getByText(/^Observed /);
+  await expect(observation).toHaveCount(1);
+  await expect(observation.locator('time')).toHaveAttribute('datetime', node.status.observed_at!);
+  await expect(observation).toHaveText(/^Observed .+ UTC · .+ ago$/);
   const details = fleet.getByText(`${node.id} · Checked`);
   await link.hover();
   await expect(details.locator('time')).toHaveAttribute('datetime', node.status.checked_at);

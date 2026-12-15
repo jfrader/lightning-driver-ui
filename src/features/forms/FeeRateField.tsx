@@ -1,4 +1,5 @@
 import { Button, Flex } from '@jfrader/ui';
+import { useId } from 'react';
 import { Freshness } from '../../components/Freshness';
 import { Mono, Muted } from '../../components/text';
 import { LocalPending } from '../../components/PendingRegion';
@@ -35,6 +36,7 @@ export function FeeRateInput({ estimates, value, onChange, bounds, error, normal
   hint?: string;
 }) {
   const size = useControlSize();
+  const ageId = useId();
   const { data } = estimates;
   const reported = ESTIMATES.flatMap(({ key, label }) => {
     const estimate = data?.[key];
@@ -43,6 +45,14 @@ export function FeeRateInput({ estimates, value, onChange, bounds, error, normal
   return (
     <Flex direction="column" gap="sm">
       {estimates.isPending && <LocalPending label="Loading fee estimates…" />}
+      {data && (
+        <Flex id={ageId} wrap gap="sm" align="center">
+          <Muted size="sm">Fee estimates</Muted>
+          <Freshness observedAt={normalDefault?.estimated_at ?? data.observed_at} stale={data.stale || estimates.isError} />
+          {!reported.length && <Muted size="sm">No fee estimates reported.</Muted>}
+          {reported.some(({ allowed }) => !allowed) && <Muted size="sm">Outside this node's fee-rate limits: disabled.</Muted>}
+        </Flex>
+      )}
       {reported.length > 0 && (
         <Flex wrap gap="sm" align="center">
           {reported.map(({ key, label, estimate, allowed }) => {
@@ -50,6 +60,7 @@ export function FeeRateInput({ estimates, value, onChange, bounds, error, normal
             return (
               <Button
                 key={key}
+                aria-describedby={ageId}
                 size={size}
                 variant="outline"
                 sx={wrappingControlText(size)}
@@ -61,13 +72,6 @@ export function FeeRateInput({ estimates, value, onChange, bounds, error, normal
               </Button>
             );
           })}
-        </Flex>
-      )}
-      {data && (
-        <Flex wrap gap="sm" align="center">
-          <Freshness observedAt={normalDefault?.estimated_at ?? data.observed_at} stale={data.stale || estimates.isError} />
-          {!reported.length && <Muted size="sm">No fee estimates reported.</Muted>}
-          {reported.some(({ allowed }) => !allowed) && <Muted size="sm">Outside this node's fee-rate limits: disabled.</Muted>}
         </Flex>
       )}
       {estimates.isError && <ErrorNotice error={estimates.error} onRetry={() => void estimates.refetch()} stale={!!estimates.data} />}
