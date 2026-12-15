@@ -1,5 +1,6 @@
 import { styled } from '@jfrader/ui';
 import { TextLink } from '../../components/TextLink';
+import { UtcTime } from '../../components/UtcTime';
 import { VisuallyHidden } from '../../components/VisuallyHidden';
 import { formatDateTime } from '../../lib/time';
 import { Amount } from '../display/Amount';
@@ -12,15 +13,10 @@ import { PAYMENT_STATE } from '../payments/labels';
 import type { Entry } from './activity';
 
 const Row = styled.li(({ theme }) => ({
-  position: 'relative', display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: theme.space[3],
+  display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: theme.space[3],
   borderBlockEnd: `1px solid ${theme.color.borderSubtle}`, fontSize: theme.textSize.sm,
   '& small': { flexBasis: '100%', color: theme.color.textMuted },
-  '& code': {
-    position: 'absolute', insetInline: 0, insetBlockEnd: '100%', pointerEvents: 'none',
-    display: 'none', overflowWrap: 'anywhere', padding: theme.space[2],
-    backgroundColor: theme.color.surface, border: `1px solid ${theme.color.border}`,
-  },
-  '&:is(:hover, :focus-within) code': { display: 'block' },
+  '&:not(:hover, :focus-within) [data-activity-detail]': { display: 'none' },
 }));
 
 export function ActivityRow({ entry, nodeId }: { entry: Entry; nodeId: string }) {
@@ -73,7 +69,10 @@ export function ActivityRow({ entry, nodeId }: { entry: Entry; nodeId: string })
       {content()}
       {related && <TextLink to="/nodes/$nodeId/operations/$operationId" params={{ nodeId, operationId: related.id }}>Related operation</TextLink>}
       <small>{entry.at && entry.source === 'transactions' && 'Occurred '}{entry.at ? formatDateTime(entry.at) : 'Undated'}</small>
-      <code>{id} {entry.at}</code>
+      <small data-activity-detail="">
+        {entry.at && <><UtcTime value={entry.at} /> · </>}
+        ID <code>{id}</code>
+      </small>
     </Row>
   );
 }
