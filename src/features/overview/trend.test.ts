@@ -13,7 +13,9 @@ describe('observed session trends', () => {
     expect(observe(first, 'binding', time(0), '2')).toBe(first);
     expect(observe(first, 'binding', null, '1')).toBe(first);
     expect(observe(first, 'binding', time(2), null)).toBe(first);
-    expect(observe(first, null, time(2), '2').points).toEqual([]);
+    const unbound = observe(first, null, time(2), '2');
+    expect(unbound.points).toEqual([]);
+    expect(observe(unbound, 'replacement', time(1), '0').points).toEqual([]);
     expect(observe(first, 'replacement', time(1), '0').points).toEqual([]);
     expect(observe(first, 'replacement', time(2), '2').points.map(point => point.value)).toEqual(['2']);
   });

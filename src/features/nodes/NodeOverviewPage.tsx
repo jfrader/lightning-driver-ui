@@ -9,6 +9,7 @@ import { ASIDE_WIDTH, SHELL_QUERY, STRIP_HEIGHT, TAB_BAR_CLEARANCE, TOUCH_TARGET
 import { formatInteger } from '../../lib/money';
 import { StateWord } from '../display/StateWord';
 import { AttentionList } from '../overview/AttentionList';
+import { MempoolUnavailable } from '../overview/MempoolUnavailable';
 import { QuickActions } from '../overview/QuickActions';
 import { Widget } from '../overview/Widget';
 import { surfacesFor } from '../shell/nav-model';
@@ -93,9 +94,7 @@ export function NodeOverviewPage() {
           <Section title="Fee estimates">
             <Widget name="fees"><FeeRates node={node} /></Widget>
           </Section>
-          <Section title="Mempool">
-            Mempool unavailable on this node · <TextLink to="/fleet">Find a Bitcoin node</TextLink>
-          </Section>
+          <MempoolUnavailable />
         </Flex>
         <Section title="Fleet health">
           <Widget name="fleet"><FleetHealth /></Widget>

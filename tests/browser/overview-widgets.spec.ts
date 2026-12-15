@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { scanAccessibility } from './accessibility';
+import { installMonitoringApi } from './monitoring-api';
 import { expectNoHorizontalOverflow } from './support';
 import { doubleText } from './text-size';
 import { FIXTURE_NOW, fixture, installSyntheticApi, operation, UNRESOLVED_OPERATION_ID } from './synthetic-api';
@@ -277,4 +278,94 @@ test('fees only chart fresh observations, survive navigation, and reset on reloa
   await page.reload();
   await expect(fees).toContainText('Collecting trend');
   await expect(fees.getByRole('slider')).toHaveCount(0);
+});
+
+test('fee inspection follows the selected tier and reports exact session samples from this node', async ({ page }) => {
+  await installSyntheticApi(page);
+  await page.clock.install({ time: FIXTURE_NOW });
+  const data = fixture('fee_estimates');
+  let latest = false;
+  await page.route(`${base}/fee-estimates`, route => {
+    const at = latest ? new Date(Date.parse(data.observed_at) + NODE_REFRESH_MS).toISOString() : data.observed_at;
+    return route.fulfill({ json: {
+      ...data, observed_at: at, economy: null,
+      normal: { ...data.normal, estimated_at: at, fee_rate_sat_vbyte: latest ? '9223372036854775807' : '2' },
+      priority: { ...data.priority, estimated_at: at, target_blocks: null },
+    } });
+  });
+  await page.goto(root);
+  const fees = page.getByRole('region', { name: 'Fee estimates' });
+  await expect(fees).toContainText('Node: lnd-lab · Since open · Collecting trend');
+  await expect(fees.getByRole('button', { name: 'normal · 2 sat/vB · 6 blocks', exact: true })).toBeVisible();
+  latest = true;
+  await page.clock.fastForward(NODE_REFRESH_MS);
+  const slider = fees.getByRole('slider', { name: 'normal · Node: lnd-lab · Since open' });
+  await expect(slider).toHaveAttribute('aria-valuetext', /9,223,372,036,854,775,807 sat\/vB .*12:00:30 UTC/);
+  await slider.press('ArrowLeft');
+  await expect(slider).toHaveAttribute('aria-valuetext', /^2 sat\/vB .*12:00:00 UTC/);
+  const plot = fees.locator('svg').last();
+  const box = await plot.boundingBox();
+  await plot.click({ position: { x: box!.width - 1, y: box!.height / 2 } });
+  await expect(slider).toHaveAttribute('aria-valuetext', /12:00:30 UTC/);
+  await expect(fees).toContainText(/12:00:00 – .*12:00:30 UTC/);
+  await fees.getByRole('button', { name: 'economy · Not reported', exact: true }).click();
+  await expect(fees.getByRole('slider')).toHaveCount(0);
+  await expect(fees).not.toContainText('Since open');
+  await fees.getByRole('button', { name: 'priority · 4 sat/vB', exact: true }).click();
+  await expect(fees.getByRole('slider', { name: /priority/ })).toHaveAttribute('max', '1');
+  await fees.getByRole('button', { name: /normal/ }).click();
+  await slider.press('End');
+  await doubleText(page);
+  await expectNoHorizontalOverflow(page);
+});
+
+test('an absent mempool leaves chain data intact and never queries another node', async ({ page }) => {
+  await installMonitoringApi(page);
+  const reads: string[] = [];
+  await page.route('**/api/v1/nodes/*/bitcoin', route => {
+    reads.push(new URL(route.request().url()).pathname);
+    return route.fulfill({ json: { ...fixture('bitcoin_info'), mempool: null } });
+  });
+  await page.goto('/nodes/bitcoin-lab');
+  await expect(page.getByRole('region', { name: 'Mempool' })).toContainText('Mempool unavailable on this node');
+  await expect(page.getByRole('region', { name: 'Chain', exact: true })).toContainText('Block height');
+  expect(reads).toEqual(['/api/v1/nodes/bitcoin-lab/bitcoin']);
+});
+
+test('mempool distinguishes a reported zero from unsupported monitoring, including after refresh', async ({ page }) => {
+  await installMonitoringApi(page);
+  await page.clock.install({ time: FIXTURE_NOW });
+  const node = fixture('node_bitcoin');
+  const info = fixture('bitcoin_info');
+  await page.route(`**/api/v1/nodes/${node.id}`, route => route.fulfill({ json: { ...node, identity_revision: 'verified' } }));
+  let reads = 0;
+  await page.route(`**/api/v1/nodes/${node.id}/bitcoin`, route => {
+    if (reads >= 2) return route.fulfill({
+      status: 422,
+      json: { error: { code: 'unsupported', message: 'Monitoring unsupported.', outcome: 'not_applicable',
+        operation_id: null, request_id: '00000000-0000-4000-8000-0000000009fd' } },
+    });
+    const observed_at = new Date(Date.parse(info.observed_at) + reads * NODE_REFRESH_MS).toISOString();
+    const transactions = String(reads++);
+    return route.fulfill({ json: { ...info, observed_at, mempool: { ...info.mempool, transactions } } });
+  });
+  await page.goto(`/nodes/${node.id}`);
+  const card = page.getByRole('region', { name: 'Mempool' });
+  await expect(card).toContainText('Node: bitcoin-lab · Since open · Collecting trend');
+  await expect(card.getByText('0', { exact: true })).toBeVisible();
+  await expect(card).toContainText('140 vB');
+  await expect(card).toContainText('1,024 bytes');
+  await page.clock.fastForward(NODE_REFRESH_MS);
+  const slider = card.getByRole('slider', { name: /Transactions · Node: bitcoin-lab · Since open/ });
+  await slider.press('Home');
+  await expect(slider).toHaveAttribute('aria-valuetext', /^0 transactions .*12:00:00 UTC/);
+  await doubleText(page);
+  await expectNoHorizontalOverflow(page);
+  await page.clock.fastForward(NODE_REFRESH_MS);
+  await expect(card).toContainText('Mempool unavailable on this node');
+  await expect(card).not.toContainText('140 vB');
+  await expect(card.getByRole('slider')).toHaveCount(0);
+  await expect(card.getByRole('link', { name: 'Find a Bitcoin node' })).toHaveAttribute('href', '/fleet');
+  await page.reload();
+  await expect(card).toContainText('Mempool unavailable on this node');
 });
