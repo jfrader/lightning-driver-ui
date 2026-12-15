@@ -134,7 +134,7 @@ test('paging closes the inspector and leaves the previous channel inert under th
   await expect(page.getByText('Loading channels…', { exact: true })).toBeVisible();
   await expect(page.locator('[inert][data-retained="true"]')).toContainText('812x1x0');
   release();
-  await expect(page.getByText('No channels on this node.')).toBeVisible();
+  await expect(page.getByText('No channels in state Active.')).toBeVisible();
   await expect(page).not.toHaveURL(/selected=/);
 });
 
@@ -147,7 +147,7 @@ test('selection survives reload, exposes exact IDs on demand, and Back restores 
   await expect(absent).toBeVisible();
   const link = page.getByRole('link', { name: /^Open channel 812x1x0/ });
   await link.click();
-  await expect(page).toHaveURL(`${path}?selected=${selected.id}`);
+  await expect(page).toHaveURL(`${path}?selected=${selected.id}&state=active`);
   await page.goBack();
   await expect(absent).toBeVisible();
   await page.goForward();

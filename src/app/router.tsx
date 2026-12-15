@@ -11,9 +11,9 @@ import {
   type RouteComponent,
 } from '@tanstack/react-router';
 import { isSessionLoss } from '../api/errors';
-import { nodeQueryOptions } from '../api/node-queries';
+import { type ChannelFilter, nodeQueryOptions } from '../api/node-queries';
 import { PAGE_ROUTE_PENDING_MIN_MS } from '../config';
-import type { ChannelState, InvoiceState, OperationKind, OperationListState, PaymentState } from '../api/types';
+import type { InvoiceState, OperationKind, OperationListState, PaymentState } from '../api/types';
 import { RouteError } from '../components/RouteError';
 import { RoutePending } from '../components/RoutePending';
 import { LOGIN_NOTICE, type LoginNotice } from '../features/auth/login-state';
@@ -271,9 +271,9 @@ const disconnectPeerRoute = createRoute({ getParentRoute: () => peersRoute, path
 const peerReviewRoute = createRoute({ getParentRoute: () => peersRoute, path: '/review/$operationId', component: operationReview('peers') });
 const channelsRoute = createRoute({
   ...node('/channels'),
-  validateSearch: (search: Record<string, unknown>): PagedSearch & { state?: ChannelState; selected?: string } => ({
+  validateSearch: (search: Record<string, unknown>): PagedSearch & { state?: ChannelFilter; selected?: string } => ({
     ...pagedSearch(search),
-    state: enumParam(search.state, CHANNEL_STATE),
+    state: search.state === 'all' ? 'all' : enumParam(search.state, CHANNEL_STATE) ?? 'active',
     selected: resourceIdParam(search.selected),
   }),
   component: operationList(ChannelsPage),

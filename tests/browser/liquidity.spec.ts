@@ -71,5 +71,5 @@ test('zero totals and missing amounts stay distinct; channel detail links the re
   await doubleText(page);
   await expectNoHorizontalOverflow(page);
   await record.click();
-  await expect(page).toHaveURL(`${root}/channels?selected=exact-channel`);
+  await expect(page).toHaveURL(`${root}/channels?selected=exact-channel&state=active`);
 });

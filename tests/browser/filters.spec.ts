@@ -1,5 +1,45 @@
 import { expect, test } from '@playwright/test';
-import { installSyntheticApi } from './synthetic-api';
+import { fixture, installSyntheticApi } from './synthetic-api';
+
+test('Channels defaults to Active, resets paging on All and respects closed links', async ({ page }) => {
+  await installSyntheticApi(page);
+  const path = '/nodes/lnd-lab/channels';
+  const channels = fixture('channels_page');
+  const filter = page.getByRole('combobox', { name: 'State', exact: true });
+  const reads: URLSearchParams[] = [];
+  await page.route(`**/api/v1${path}?*`, route => {
+    const query = new URL(route.request().url()).searchParams;
+    reads.push(query);
+    return route.fulfill({ json: {
+      ...channels, items: query.get('state') === 'active' ? channels.items : [],
+      next_cursor: query.has('cursor') ? null : 'more',
+    } });
+  });
+
+  await page.goto(path);
+  await expect(filter).toHaveText('Active');
+  await page.getByRole('button', { name: 'Next page' }).click();
+  expect(reads[0].get('state')).toBe('active');
+  await expect(page).toHaveURL(/cursor=more/);
+  await filter.click();
+  await page.getByRole('option', { name: 'All', exact: true }).click();
+  await expect(page).toHaveURL(`${path}?state=all`);
+  await expect(filter).toHaveText('All');
+  await expect(page.getByText('No channels on this node.')).toBeVisible();
+  expect(reads.at(-1)?.has('state')).toBe(false);
+  expect(reads.at(-1)?.has('cursor')).toBe(false);
+
+  await filter.click();
+  await page.getByRole('option', { name: 'Active', exact: true }).click();
+  await expect(page).toHaveURL(`${path}?state=active`);
+  await expect(filter).toHaveText('Active');
+  await expect(page.locator('a[data-row-primary]').first()).toBeVisible();
+
+  await page.goto(`${path}?state=closed`);
+  await expect(filter).toHaveText('Closed');
+  await expect(page.getByText('No channels in state Closed.')).toBeVisible();
+  expect(reads.at(-1)?.get('state')).toBe('closed');
+});
 
 /**
  * A filter menu is a popover: it must paint above the sticky table header and its options must take

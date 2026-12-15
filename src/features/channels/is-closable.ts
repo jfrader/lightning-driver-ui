@@ -1,6 +1,13 @@
 import type { Channel } from '../../api/types';
 
-/** Only active and inactive channels offer a cooperative close. */
-export function isClosable({ state }: Channel): boolean {
+export const UNKNOWN_PEER_REASON = 'Cannot review a close with an unknown peer.';
+
+export type ChannelWithPeer = Channel & { peer_pubkey: string };
+
+export function hasKnownPeer(channel: Channel): channel is ChannelWithPeer {
+  return channel.peer_pubkey !== null;
+}
+
+export function isClosableState({ state }: Channel): boolean {
   return state === 'active' || state === 'inactive';
 }

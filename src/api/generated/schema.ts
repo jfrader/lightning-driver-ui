@@ -1185,7 +1185,7 @@ export interface components {
         };
         Channel: {
             id: string;
-            peer_pubkey: components["schemas"]["Pubkey"];
+            peer_pubkey: components["schemas"]["Pubkey"] | null;
             funding_outpoint: string | null;
             short_channel_id: string | null;
             state: components["schemas"]["ChannelState"];

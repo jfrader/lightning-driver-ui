@@ -17,6 +17,7 @@ import {
   listTransactions,
 } from './node-api';
 import { getOperation } from './operation-api';
+import type { ChannelState } from './types';
 import { PAGE_LIMIT } from '../config';
 
 type ListParams = Record<string, string | undefined>;
@@ -97,7 +98,11 @@ const listQuery = <T>(
 export const invoicesQueryOptions = listQuery('invoices', listInvoices);
 export const paymentsQueryOptions = listQuery('payments', listPayments);
 export const peersQueryOptions = listQuery('peers', listPeers);
-export const channelsQueryOptions = listQuery('channels', listChannels);
+const channelList = listQuery('channels', listChannels);
+export type ChannelFilter = ChannelState | 'all';
+export const channelStateParam = (state?: ChannelFilter) => state === 'all' ? undefined : state;
+export const channelsQueryOptions = (nodeId: string, params: { state?: ChannelFilter; cursor?: string }, options?: ListQueryOptions) =>
+  channelList(nodeId, { ...params, state: channelStateParam(params.state) }, options);
 export const transactionsQueryOptions = listQuery('transactions', listTransactions);
 export const operationsQueryOptions = listQuery('operations', listOperations);
 

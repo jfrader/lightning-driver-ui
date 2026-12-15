@@ -72,7 +72,7 @@ test('switching from a selected channel keeps the collection but not its query, 
     await gate;
     await route.fulfill({ json: { ...fixture('channels_page'), node_id: target.id, items: [], next_cursor: null } });
   });
-  await page.goto(`/nodes/lnd-lab/channels?state=active&selected=${syntheticChannels()[2].id}`);
+  await page.goto(`/nodes/lnd-lab/channels?state=all&selected=${syntheticChannels()[2].id}`);
   const inspector = page.getByRole('complementary', { name: 'Selected channel' });
   await expect(inspector.getByRole('heading', { name: 'Channel 812x1x0' })).toBeVisible();
   const chooser = page.getByRole('combobox', { name: 'Node' });
@@ -81,7 +81,7 @@ test('switching from a selected channel keeps the collection but not its query, 
   await chooser.click();
   await page.getByRole('option', { name: /CLN lab/ }).click();
   try {
-    await expect(page).toHaveURL('/nodes/cln-lab/channels');
+    await expect(page).toHaveURL('/nodes/cln-lab/channels?state=active');
     await expect(chooser).toContainText('CLN lab · Regtest');
     await expect(page.getByText('Loading channels…', { exact: true })).toBeVisible();
     await expect(inspector).toHaveCount(0);
@@ -89,7 +89,7 @@ test('switching from a selected channel keeps the collection but not its query, 
   } finally {
     release();
   }
-  await expect(page.getByText('No channels on this node.')).toBeVisible();
+  await expect(page.getByText('No channels in state Active.')).toBeVisible();
   await expect(pending).toHaveCount(0);
   await page.goBack();
   await expect(inspector.getByRole('heading', { name: 'Channel 812x1x0' })).toBeVisible();

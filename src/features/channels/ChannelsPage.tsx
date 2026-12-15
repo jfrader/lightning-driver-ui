@@ -2,7 +2,7 @@ import { lazy } from 'react';
 import { Flex } from '@jfrader/ui';
 import { useQuery } from '@tanstack/react-query';
 import { getRouteApi } from '@tanstack/react-router';
-import { channelsQueryOptions } from '../../api/node-queries';
+import { channelsQueryOptions, channelStateParam } from '../../api/node-queries';
 import type { Channel } from '../../api/types';
 import { ButtonLink } from '../../components/ButtonLink';
 import { Disclosure } from '../../components/Disclosure';
@@ -16,13 +16,12 @@ import { TextLink } from '../../components/TextLink';
 import { VisuallyHidden } from '../../components/VisuallyHidden';
 import { TABLE_QUERY } from '../../config';
 import { useMediaQuery } from '../../lib/use-media-query';
-import { ShortIdentifier } from '../display/Identifier';
 import { ShareKey } from '../display/ShareKey';
 import { labelsOf } from '../display/state-labels';
 import { CapabilityAction } from '../nodes/CapabilityAction';
 import { useCurrentNode } from '../nodes/use-current-node';
 import { useControlSize } from '../shell/use-shell-layout';
-import { ChannelLiquidityCell, ChannelStateCell } from './ChannelCells';
+import { ChannelLiquidityCell, ChannelPeer, ChannelStateCell } from './ChannelCells';
 import { CHANNEL_STATE, channelName } from './labels';
 import { LIQUIDITY_PARTS } from './liquidity';
 
@@ -46,7 +45,7 @@ function identity(channel: Channel) {
     >
       <VisuallyHidden>Open channel </VisuallyHidden>
       <Mono size="sm">{channelName(channel)}</Mono>
-      <ShortIdentifier value={channel.peer_pubkey} />
+      <ChannelPeer channel={channel} />
     </TextLink>
   );
 }
@@ -57,6 +56,7 @@ export function ChannelsPage() {
   const table = useMediaQuery(TABLE_QUERY);
   const search = route.useSearch();
   const navigate = route.useNavigate();
+  const state = channelStateParam(search.state);
   const channels = useQuery(channelsQueryOptions(node.id, { state: search.state, cursor: search.cursor }));
   usePageQueryPending(channels, node.id);
   const key = <ShareKey label="Liquidity key" items={LIQUIDITY_PARTS} />;
@@ -76,8 +76,8 @@ export function ChannelsPage() {
           <FilterSelect
             label="State"
             labels={CHANNEL_STATE_LABEL}
-            value={search.state}
-            onChange={state => void navigate({ search: { state } })}
+            value={state}
+            onChange={next => void navigate({ search: { state: next ?? 'all' } })}
           />
           {table && key}
           <Disclosure value="liquidity" label="Liquidity">
@@ -86,12 +86,12 @@ export function ChannelsPage() {
           </Disclosure>
         </Flex>
       }
-      identity={`${node.id}/channels/${search.state ?? ''}`}
+      identity={`${node.id}/channels/${state ?? ''}`}
       caption="Channels"
       query={channels}
       getRowId={getRowId}
       fields={fields}
-      emptyTitle={search.state ? `No channels in state ${CHANNEL_STATE[search.state].label}.` : 'No channels on this node.'}
+      emptyTitle={state ? `No channels in state ${CHANNEL_STATE[state].label}.` : 'No channels on this node.'}
       cursor={search.cursor}
       onCursor={cursor => void navigate({ search: previous => ({ ...previous, cursor, selected: undefined }) })}
       record="channel"
