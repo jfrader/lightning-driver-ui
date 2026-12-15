@@ -1,5 +1,5 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { booleanCodec } from '../../app/search';
 import { renderApp } from '../../test/render-app';
 import { readOnlyNode } from '../../test/server';
@@ -48,6 +48,27 @@ describe('palette URL', () => {
     expect(dialog).toHaveAttribute('open');
     expect(close).toHaveFocus();
     expect(screen.getAllByRole('dialog')).toEqual([dialog]);
+  });
+
+  it.each([false, true])('restores focus only if unclaimed before the frame (moved: %s)', async (moved) => {
+    const view = renderApp('/nodes/lnd-lab/payments');
+    await screen.findByRole('heading', { name: 'Payments' });
+    const opener = screen.getByRole('link', { name: 'Skip to content' });
+    const next = document.createElement('button');
+    view.container.append(next);
+    opener.focus();
+    await view.user.keyboard('{Control>}k{/Control}');
+    await screen.findByRole('combobox', { name: 'Go to' });
+
+    const frames: FrameRequestCallback[] = [];
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation(callback => frames.push(callback));
+    fireEvent(screen.getByRole('dialog'), new Event('cancel', { cancelable: true }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    opener.blur();
+    if (moved) next.focus();
+    expect(document.activeElement).toBe(moved ? next : document.body);
+    frames.forEach(callback => callback(performance.now()));
+    expect(moved ? next : opener).toHaveFocus();
   });
 
   it('leaves an already-open palette and its original focus-return target alone', async () => {
