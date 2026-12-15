@@ -1,46 +1,65 @@
-import type { ReactNode } from 'react';
 import { Alert } from '@jfrader/ui';
-import type { Channel } from '../../api/types';
 import { useQuery } from '@tanstack/react-query';
 import { getRouteApi } from '@tanstack/react-router';
-import { channelsQueryOptions } from '../../api/node-queries';
+import { ContractError } from '../../api/errors';
+import { listChannels } from '../../api/node-api';
+import { nodeKeys } from '../../api/node-queries';
+import type { NodePolicy } from '../../api/types';
 import { ErrorNotice } from '../../components/ErrorNotice';
 import { LocalPending } from '../../components/PendingRegion';
+import { PAGE_LIMIT } from '../../config';
 import { FlowFrame } from '../forms/FlowFrame';
-import { useCurrentNode } from '../nodes/use-current-node';
 import { ListLink } from '../operations/review/kind-links';
 import { CloseChannelForm } from './CloseChannelForm';
 import { isClosable } from './is-closable';
+import { CHANNEL_STATE } from './labels';
 
 const route = getRouteApi('/_authed/nodes/$nodeId/_configured/channels/$channelId/close');
 
-interface ChannelLookupProps {
-  nodeId: string;
-  channelId: string;
-  children: (channel: Channel) => ReactNode;
+/** A bounded snapshot can omit records that a narrower state filter returns. */
+async function findChannel(nodeId: string, channelId: string, signal: AbortSignal) {
+  let incomplete = false;
+  for (const state of [undefined, ...Object.keys(CHANNEL_STATE)]) {
+    let truncated = false;
+    let cursor: string | undefined;
+    const seen = new Set<string>();
+    do {
+      if (cursor !== undefined) {
+        if (seen.has(cursor)) throw new ContractError('channels', 'Repeated cursor');
+        seen.add(cursor);
+      }
+      const page = await listChannels(nodeId, { limit: PAGE_LIMIT, state, cursor }, signal);
+      const channel = page.items.find(item => item.id === channelId);
+      if (channel) return channel;
+      truncated ||= page.truncated;
+      cursor = page.next_cursor ?? undefined;
+    } while (cursor !== undefined);
+    if (!state && !truncated) return null;
+    if (state && truncated) incomplete = true;
+  }
+  return incomplete ? 'incomplete' : null;
 }
 
-/** The channel is read from the node's channel list; there is no single-channel read (G-2). */
-function ChannelLookup({ nodeId, channelId, children }: ChannelLookupProps) {
-  const channels = useQuery(channelsQueryOptions(nodeId, {}));
-  if (channels.isPending) return <LocalPending label="Loading the channel…" />;
-  if (channels.isError) return <ErrorNotice error={channels.error} onRetry={() => void channels.refetch()} />;
-  const channel = channels.data.items.find((item) => item.id === channelId);
+function ChannelLookup({ policy }: { policy: NodePolicy }) {
+  const { nodeId, channelId } = route.useParams();
+  const lookup = useQuery({
+    queryKey: [...nodeKeys.detail(nodeId, 'channels'), channelId],
+    queryFn: ({ signal }) => findChannel(nodeId, channelId, signal),
+  });
+  if (lookup.isPending) return <LocalPending label="Loading the channel…" />;
+  if (lookup.isError) return <ErrorNotice error={lookup.error} onRetry={() => void lookup.refetch()} />;
+  const channel = lookup.data;
+  if (channel === 'incomplete') return <Alert tone="warning" title="The channel list is incomplete." />;
   if (!channel) return <Alert tone="info" title="This channel is not on this node's channel list." />;
   if (!isClosable(channel)) return <Alert tone="info" title="Only an active or inactive channel can be closed." />;
-  return children(channel);
+  return <CloseChannelForm nodeId={nodeId} channel={channel} policy={policy} />;
 }
 
 export function CloseChannelPage() {
-  const node = useCurrentNode();
-  const { channelId } = route.useParams();
+  const { nodeId } = route.useParams();
   return (
-    <FlowFrame title="Close channel" capability="close_channel" back={<ListLink nodeId={node.id} list="channels" />}>
-      {({ policy }) => (
-        <ChannelLookup nodeId={node.id} channelId={channelId}>
-          {(channel) => <CloseChannelForm nodeId={node.id} channel={channel} policy={policy} />}
-        </ChannelLookup>
-      )}
+    <FlowFrame title="Close channel" capability="close_channel" back={<ListLink nodeId={nodeId} list="channels" />}>
+      {({ policy }) => <ChannelLookup policy={policy} />}
     </FlowFrame>
   );
 }
