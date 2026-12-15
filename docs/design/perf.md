@@ -37,11 +37,11 @@ Keep the current initial-JavaScript ceiling, deliver a narrowly scoped self-host
   - Lazy ShareBarChart chunk: **86,859 B**, exactly its **86,859 B** cap; no remaining headroom.
   - Other lazy chunks: **70**; the largest is remote-signer at **29,039 B** gzip.
   - Emitted CSS: **3,037 B** gzip, **11,367 B** uncompressed.
-  - No WOFF2 assets were emitted. Application typography currently uses shared sans and mono theme tokens; no application font-face declaration or font preload was found.
+  - The pre-Fontsource baseline had no WOFF2 assets, `@font-face` declarations or font preloads.
 
 - **Do not increase the initial-JavaScript budget.** Preserve the recorded **237,481 B** baseline and **238,668 B** effective ceiling. Font delivery receives a separate asset allowance rather than being hidden inside a JavaScript increase.
 
-- **Self-host fonts through Fontsource.** Ship only the selected sans family and, if the visual design requires it, its chosen mono companion—not every candidate. Use WOFF2, normal style, sans weights **400, 500, and 600**, and mono weights **400 and 500**. Do not ship italics, additional weights, or decorative axes without demonstrated usage.
+- **Self-host fonts through Fontsource.** Ship only Instrument Sans and Geist Mono as Latin WOFF2 files, each in normal weights **400 and 500**. Do not ship italics, additional weights, or decorative axes without demonstrated usage.
 
 - **Prefer explicit static faces initially.** Compare their combined emitted size against a weight-axis-only variable alternative after selecting the family. Use the variable alternative only when it is smaller for the required weights; do not include both. Package installation size is not the delivery measurement.
 
@@ -49,9 +49,9 @@ Keep the current initial-JavaScript ceiling, deliver a narrowly scoped self-host
 
 - **Font caps:** maximum **80,000 B** of unique emitted WOFF2 assets in total and **30,000 B** per file, measured as compressed font-file bytes without additional gzip. These are proposed allowances, not measured candidate sizes.
 
-- **Preload only the critical sans face:** at most **one** font preload, no larger than **30,000 B**. Do not preload mono or secondary weights by default. The preload must reference the same emitted URL used by the font declaration, with matching font/CORS attributes.
+- **Preload only Instrument Sans Latin 400 normal:** at most **one** font preload, no larger than **30,000 B**. Do not preload Geist Mono or secondary weights. The preload must reference the same emitted URL used by the font declaration, with matching font/CORS attributes.
 
-- **Use `font-display: swap` with metric-compatible fallbacks.** Tune fallback size and vertical metrics against the selected fonts; keep explicit line boxes and stable amount/card geometry. Font-display alone does not prevent layout shift. Fonts must not block application startup, and blocked font requests must leave usable fallback text.
+- **Use `font-display: optional` with metric-compatible fallbacks.** Tune fallback size and vertical metrics against the selected fonts; keep explicit line boxes and stable amount/card geometry. Font-display alone does not prevent layout shift. Fonts must not block application startup, and blocked font requests must leave usable fallback text.
 
 - **CSS cap:** introduce a hard **6,000 B gzip** aggregate cap for emitted stylesheet assets, counted once each. This permits **2,963 B** above the measured stylesheet baseline. Runtime-generated Emotion styles remain indirectly covered by JavaScript budgets and browser behavior checks.
 
@@ -81,7 +81,7 @@ Keep the current initial-JavaScript ceiling, deliver a narrowly scoped self-host
 
 - **Extend existing Playwright lazy-loading coverage.** The current overview test verifies no ShareBarChart request on Payments and one request after opening Overview. Add equivalent checks for new widget boundaries and below-the-fold visualizations. Do not rely exclusively on hashed filenames.
 
-- **Test font loading before and after the swap.** Intercept font requests, render fallback text, capture geometry, then release the fonts and await readiness. Check headings, amounts, controls, and widget bounds in **en-US and de-DE**, including German characters and large formatted values. Also test font-request failure.
+- **Test delayed font loading.** Intercept font requests, render fallback text, capture geometry, then release the fonts and await readiness. The fallback may remain in use for that navigation. Check headings, amounts, controls, and widget bounds in **en-US and de-DE**, including German characters and large formatted values. Also test font-request failure.
 
 - **Use existing layout-shift instrumentation as prior art.** The drawer stability tests already observe layout shifts and long tasks. For controlled font/widget loading, require cumulative layout-shift contribution of at most **0.01**, and no change to selected control/card bounds greater than **1 CSS pixel**.
 
@@ -102,7 +102,7 @@ Keep the current initial-JavaScript ceiling, deliver a narrowly scoped self-host
 
 ## Further Notes
 
-The final family remains a design decision among Geist/Geist Mono, Inter, Instrument Sans, and IBM Plex Sans. The **80,000 B total font allowance**, **30,000 B per-file cap**, and static-versus-variable choice must be checked against the selected packages’ actual emitted assets. Do not silently raise limits if a candidate exceeds them.
+Check the **80,000 B total font allowance**, **30,000 B per-file cap**, and static-versus-variable choice against the actual emitted assets for the [application fonts](typography.md#implementation-decisions). Do not silently raise limits if a candidate exceeds them.
 
 Fontsource’s current [installation](https://fontsource.org/docs/getting-started/install), [variable-font](https://fontsource.org/docs/getting-started/variable), and [preload](https://fontsource.org/docs/getting-started/preload) guidance supports selective imports and critical-only preloading.
 
