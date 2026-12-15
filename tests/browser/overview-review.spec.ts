@@ -184,10 +184,10 @@ test('composition bars match the exact fixture ratios', async ({ page }) => {
   ];
   for (const { name, first, second } of cases) {
     const bar = page.getByRole('img', { name });
-    await expect(bar.locator('path.recharts-rectangle')).toHaveCount(2);
+    await expect(bar.locator('svg rect')).toHaveCount(2);
     const { frame, widths } = await bar.evaluate((element) => ({
       frame: element.getBoundingClientRect().width,
-      widths: Array.from(element.querySelectorAll<SVGGraphicsElement>('path.recharts-rectangle')).map(
+      widths: Array.from(element.querySelectorAll<SVGGraphicsElement>('svg rect')).map(
         (segment) => segment.getBBox().width,
       ),
     }));
